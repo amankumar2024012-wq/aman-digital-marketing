@@ -29,22 +29,8 @@ import {
   Activity,
 } from 'lucide-react';
 
-// ============================================================================
-// EMAIL SETUP (FormSubmit.co) — no API key needed
-// Form submit hone par saari details (name, email, website, budget, goal,
-// message, time) seedha CONTACT_EMAIL par aa jaayengi.
-//
-// ONE-TIME ACTIVATION: site live karne ke baad pehli baar form submit karo.
-// Gmail par FormSubmit ki "Activate Form" mail aayegi (Spam/Promotions bhi
-// check karo) -> usme button dabao. Uske baad har submission inbox me aayega.
-//
-// Optional: activation ke baad FormSubmit ek random alias URL deta hai
-// (email chhupane ke liye). Use .env me daalo:
-//   VITE_FORM_ENDPOINT=https://formsubmit.co/ajax/<your-random-alias>
-// ============================================================================
-const CONTACT_EMAIL = 'amankumar2024012@gmail.com';
-const FORM_ENDPOINT =
-  import.meta.env?.VITE_FORM_ENDPOINT || `https://formsubmit.co/ajax/${CONTACT_EMAIL}`;
+const AUDIT_FORM_NAME = 'growth-audit';
+const AUDIT_FORM_ACTION = '/__forms.html';
 
 // ============================================================================
 // SHARED HOOKS
@@ -1247,9 +1233,7 @@ export default function App() {
   const [formData, setFormData] = useState(EMPTY_FORM);
   const [formErrors, setFormErrors] = useState({});
   const [formStatus, setFormStatus] = useState('idle'); // 'idle' | 'sending' | 'success' | 'error'
-  const [formServerError, setFormServerError] = useState('');
   const [submittedAt, setSubmittedAt] = useState('');
-  const honeypotRef = useRef(null);
 
   const [processLineRef, processLineIn] = useInView(0.3);
 
@@ -1294,16 +1278,13 @@ export default function App() {
       ? CASE_STUDIES
       : CASE_STUDIES.filter((s) => s.category === activeFilter);
 
-  // ------------------------------------------------------------------------
-  // Form Submission -> email via Web3Forms
-  // ------------------------------------------------------------------------
-  const handleFormSubmit = async (e) => {
-    e.preventDefault();
+  const handleFormSubmit = async (event) => {
+    event.preventDefault();
     if (formStatus === 'sending') return;
 
     const errs = {};
     if (!formData.name.trim()) errs.name = 'Please enter your name.';
-    if (!formData.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
       errs.email = 'Please enter a valid work email.';
     }
     if (!formData.website.trim()) errs.website = 'Please enter your website URL.';
@@ -1312,13 +1293,6 @@ export default function App() {
       return;
     }
     setFormErrors({});
-    setFormServerError('');
-
-    // Spam bots fill the hidden honeypot field; pretend success and do nothing
-    if (honeypotRef.current?.checked) {
-      setFormStatus('success');
-      return;
-    }
 
     setFormStatus('sending');
     const stamp = new Date().toLocaleString('en-IN', {
@@ -1328,44 +1302,30 @@ export default function App() {
     });
 
     try {
-      const res = await fetch(FORM_ENDPOINT, {
+      const body = new URLSearchParams(new FormData(event.currentTarget));
+      for (const field of ['name', 'email', 'website', 'message']) {
+        body.set(field, formData[field].trim());
+      }
+      body.set('submitted_at', `${stamp} IST`);
+      body.set('page_url', `${window.location.origin}${window.location.pathname}`);
+
+      const response = await fetch(AUDIT_FORM_ACTION, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({
-          _subject: `New Free Growth Audit request from ${formData.name.trim()}`,
-          _template: 'table',
-          _captcha: 'false',
-          _honey: '',
-          name: formData.name.trim(),
-          email: formData.email.trim(), // FormSubmit isko Reply-To bana deta hai
-          website: formData.website.trim(),
-          monthly_ad_budget: formData.budget,
-          primary_goal: formData.goal,
-          message: formData.message.trim() || '(no extra details)',
-          submitted_at: `${stamp} (IST)`,
-          page_url: window.location.href,
-        }),
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: body.toString(),
       });
-      const data = await res.json().catch(() => ({}));
-      const ok = res.ok && (data.success === true || data.success === 'true');
-      if (!ok) throw new Error(data.message || 'Request failed');
+      if (!response.ok) throw new Error(`Audit submission failed (${response.status})`);
 
       setSubmittedAt(`${stamp} IST`);
       setFormStatus('success');
     } catch (err) {
       console.error('Form submit error:', err);
       setFormStatus('error');
-      setFormServerError(
-        /activat/i.test(err?.message || '')
-          ? 'Form ko ek-baar email activation chahiye. (Owner: inbox me FormSubmit ki "Activate Form" mail confirm karo, phir dobara try karo.)'
-          : "Couldn't send your request. Please try again in a moment."
-      );
     }
   };
 
   const resetForm = () => {
     setFormStatus('idle');
-    setFormServerError('');
     setFormErrors({});
     setFormData(EMPTY_FORM);
   };
@@ -2374,17 +2334,18 @@ export default function App() {
                       </button>
                     </div>
                   ) : (
-                    <form onSubmit={handleFormSubmit} noValidate className="space-y-4 font-ui">
-                      {/* Honeypot (hidden from humans, bots tick it) */}
-                      <input
-                        ref={honeypotRef}
-                        type="checkbox"
-                        name="botcheck"
-                        tabIndex={-1}
-                        autoComplete="off"
-                        className="hidden"
-                        aria-hidden="true"
-                      />
+                    <form
+                      name={AUDIT_FORM_NAME}
+                      method="post"
+                      action={AUDIT_FORM_ACTION}
+                      onSubmit={handleFormSubmit}
+                      noValidate
+                      className="space-y-4 font-ui"
+                    >
+                      <input type="hidden" name="form-name" value={AUDIT_FORM_NAME} />
+                      <div hidden>
+                        <label>Leave this field empty <input name="bot-field" autoComplete="off" /></label>
+                      </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
@@ -2393,6 +2354,7 @@ export default function App() {
                           </label>
                           <input
                             type="text"
+                            name="name"
                             value={formData.name}
                             onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                             placeholder="Aman"
@@ -2408,6 +2370,7 @@ export default function App() {
                           </label>
                           <input
                             type="email"
+                            name="email"
                             value={formData.email}
                             onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                             placeholder="founder@brand.com"
@@ -2425,6 +2388,7 @@ export default function App() {
                         </label>
                         <input
                           type="url"
+                          name="website"
                           value={formData.website}
                           onChange={(e) => setFormData({ ...formData, website: e.target.value })}
                           placeholder="https://yourbrand.com"
@@ -2441,6 +2405,7 @@ export default function App() {
                             Monthly Ad Budget
                           </label>
                           <select
+                            name="monthly_ad_budget"
                             value={formData.budget}
                             onChange={(e) => setFormData({ ...formData, budget: e.target.value })}
                             className={`w-full px-4 py-3 rounded-lg border text-sm focus:outline-none focus:border-[#5685ff] focus:ring-2 focus:ring-[#5685ff]/20 transition-shadow ${isDark
@@ -2459,6 +2424,7 @@ export default function App() {
                             Primary Goal
                           </label>
                           <select
+                            name="primary_goal"
                             value={formData.goal}
                             onChange={(e) => setFormData({ ...formData, goal: e.target.value })}
                             className={`w-full px-4 py-3 rounded-lg border text-sm focus:outline-none focus:border-[#5685ff] focus:ring-2 focus:ring-[#5685ff]/20 transition-shadow ${isDark
@@ -2479,6 +2445,7 @@ export default function App() {
                           Anything specific? (optional)
                         </label>
                         <textarea
+                          name="message"
                           rows={3}
                           value={formData.message}
                           onChange={(e) => setFormData({ ...formData, message: e.target.value })}
@@ -2487,7 +2454,7 @@ export default function App() {
                         />
                       </div>
 
-                      {formServerError && (
+                      {formStatus === 'error' && (
                         <div
                           role="alert"
                           className={`flex items-start gap-2.5 p-3.5 rounded-lg border text-sm ${isDark
@@ -2496,7 +2463,7 @@ export default function App() {
                             }`}
                         >
                           <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
-                          <span>{formServerError}</span>
+                          <span>We couldn’t send your request. Your details are still here, so you can retry.</span>
                         </div>
                       )}
 
