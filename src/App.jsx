@@ -1,3 +1,9 @@
+
+
+
+
+
+
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import {
   TrendingUp,
@@ -45,6 +51,61 @@ import {
 const CONTACT_EMAIL = 'amankumar2024012@gmail.com';
 const FORM_ENDPOINT =
   import.meta.env?.VITE_FORM_ENDPOINT || `https://formsubmit.co/ajax/${CONTACT_EMAIL}`;
+
+// Fallback sender: a normal HTML form POST into a hidden iframe.
+// Browsers do not apply CORS to form posts, so this still works when the
+// AJAX call is blocked ("No 'Access-Control-Allow-Origin' header" on localhost).
+// The response page is cross-origin, so we only know that it loaded, not its content.
+function sendViaHiddenForm(endpoint, fields) {
+  return new Promise((resolve, reject) => {
+    const frameName = 'form-target-' + Math.random().toString(36).slice(2);
+    const iframe = document.createElement('iframe');
+    iframe.name = frameName;
+    iframe.title = 'form-submit-target';
+    iframe.tabIndex = -1;
+    iframe.setAttribute('aria-hidden', 'true');
+    iframe.style.cssText = 'position:absolute;width:0;height:0;border:0;visibility:hidden;';
+
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = endpoint;
+    form.target = frameName;
+    form.acceptCharset = 'UTF-8';
+    form.style.display = 'none';
+    Object.entries(fields).forEach(([key, value]) => {
+      const input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = key;
+      input.value = String(value);
+      form.appendChild(input);
+    });
+
+    let settled = false;
+    const finish = (fn, arg) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      iframe.remove();
+      form.remove();
+      fn(arg);
+    };
+    const timer = setTimeout(() => finish(reject, new Error('Form post timed out')), 20000);
+
+    iframe.addEventListener('load', () => {
+      try {
+        // Same-origin about:blank = the empty iframe's own initial load, not the response
+        if (iframe.contentWindow.location.href === 'about:blank') return;
+      } catch (_) {
+        // Cross-origin access throws = the real response page has loaded
+      }
+      finish(resolve);
+    });
+
+    document.body.appendChild(iframe);
+    document.body.appendChild(form);
+    form.submit();
+  });
+}
 
 // ============================================================================
 // SHARED HOOKS
@@ -1049,7 +1110,7 @@ const KPIS = [
   {
     label: 'Ad Spend Managed',
     sub: 'Meta, Google, YouTube & TikTok',
-    counter: { end: 12, prefix: '₹', suffix: 'Cr+' },
+    counter: { end: 12, prefix: '₹', suffix: 'Lk+' },
     spark: [4, 6, 9, 9, 14, 17, 22],
   },
   {
@@ -1239,7 +1300,7 @@ export default function App() {
 
   // 3D ROAS & Growth Estimator State
   const [currency, setCurrency] = useState('INR'); // 'INR' | 'USD'
-  const [adBudget, setAdBudget] = useState(500000); // ₹5,00,000 default
+  const [adBudget, setAdBudget] = useState(5000); // ₹5,00,000 default
   const [targetRoas, setTargetRoas] = useState(4.8);
   const [aov, setAov] = useState(2500);
 
@@ -1258,7 +1319,7 @@ export default function App() {
     if (nextCurr === currency) return;
     setCurrency(nextCurr);
     if (nextCurr === 'USD') {
-      setAdBudget(15000);
+      setAdBudget(6000);
       setAov(85);
     } else {
       setAdBudget(500000);
@@ -1295,7 +1356,7 @@ export default function App() {
       : CASE_STUDIES.filter((s) => s.category === activeFilter);
 
   // ------------------------------------------------------------------------
-  // Form Submission -> email via Web3Forms
+  // Form Submission -> email via FormSubmit.co
   // ------------------------------------------------------------------------
   const handleFormSubmit = async (e) => {
     e.preventDefault();
@@ -1327,25 +1388,38 @@ export default function App() {
       timeZone: 'Asia/Kolkata',
     });
 
+    const payload = {
+      _subject: `New Free Growth Audit request from ${formData.name.trim()}`,
+      _template: 'table',
+      _captcha: 'false',
+      _honey: '',
+      name: formData.name.trim(),
+      email: formData.email.trim(), // FormSubmit isko Reply-To bana deta hai
+      website: formData.website.trim(),
+      monthly_ad_budget: formData.budget,
+      primary_goal: formData.goal,
+      message: formData.message.trim() || '(no extra details)',
+      submitted_at: `${stamp} (IST)`,
+      page_url: window.location.href,
+    };
+
     try {
-      const res = await fetch(FORM_ENDPOINT, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({
-          _subject: `New Free Growth Audit request from ${formData.name.trim()}`,
-          _template: 'table',
-          _captcha: 'false',
-          _honey: '',
-          name: formData.name.trim(),
-          email: formData.email.trim(), // FormSubmit isko Reply-To bana deta hai
-          website: formData.website.trim(),
-          monthly_ad_budget: formData.budget,
-          primary_goal: formData.goal,
-          message: formData.message.trim() || '(no extra details)',
-          submitted_at: `${stamp} (IST)`,
-          page_url: window.location.href,
-        }),
-      });
+      let res;
+      try {
+        res = await fetch(FORM_ENDPOINT, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify(payload),
+        });
+      } catch (blockedErr) {
+        // The browser blocked the AJAX call (CORS / network), so the request never
+        // reached the server. Send it as a normal form post instead.
+        console.warn('AJAX submit was blocked, retrying with hidden form post:', blockedErr);
+        await sendViaHiddenForm(FORM_ENDPOINT.replace('/ajax/', '/'), payload);
+        setSubmittedAt(`${stamp} IST`);
+        setFormStatus('success');
+        return;
+      }
       const data = await res.json().catch(() => ({}));
       const ok = res.ok && (data.success === true || data.success === 'true');
       if (!ok) throw new Error(data.message || 'Request failed');
@@ -1353,11 +1427,19 @@ export default function App() {
       setSubmittedAt(`${stamp} IST`);
       setFormStatus('success');
     } catch (err) {
-      console.error('Form submit error:', err);
+      const needsActivation = /activat/i.test(err?.message || '');
+      console.error(
+        needsActivation
+          ? 'FormSubmit needs one-time activation: open the "Activate Form" email sent to ' +
+          CONTACT_EMAIL +
+          ' (check Spam/Promotions too), click the button, then submit the form again.'
+          : 'Form submit error:',
+        err
+      );
       setFormStatus('error');
       setFormServerError(
-        /activat/i.test(err?.message || '')
-          ? 'Form ko ek-baar email activation chahiye. (Owner: inbox me FormSubmit ki "Activate Form" mail confirm karo, phir dobara try karo.)'
+        needsActivation
+          ? "This form isn't active yet. The site owner needs to confirm the one-time activation email, then please try again shortly."
           : "Couldn't send your request. Please try again in a moment."
       );
     }
@@ -1594,8 +1676,8 @@ export default function App() {
       <header className="fixed top-3 inset-x-0 z-40 px-3 sm:px-6">
         <div
           className={`max-w-6xl mx-auto h-14 rounded-xl border backdrop-blur-xl px-3 sm:px-4 flex items-center justify-between transition-colors duration-300 ${isDark
-              ? 'bg-[#0b0d12]/70 border-white/[0.08]'
-              : 'bg-white/75 border-[#0b1220]/10'
+            ? 'bg-[#0b0d12]/70 border-white/[0.08]'
+            : 'bg-white/75 border-[#0b1220]/10'
             }`}
         >
           {/* Brand */}
@@ -1618,10 +1700,10 @@ export default function App() {
                   key={link.href}
                   href={link.href}
                   className={`px-3 py-1.5 rounded-lg transition-colors ${isActive
-                      ? isDark
-                        ? 'bg-white/[0.07] text-white'
-                        : 'bg-[#0b1220]/[0.06] text-[#0b1220]'
-                      : `${mutedText} ${isDark ? 'hover:text-white' : 'hover:text-[#0b1220]'}`
+                    ? isDark
+                      ? 'bg-white/[0.07] text-white'
+                      : 'bg-[#0b1220]/[0.06] text-[#0b1220]'
+                    : `${mutedText} ${isDark ? 'hover:text-white' : 'hover:text-[#0b1220]'}`
                     }`}
                 >
                   {link.label}
@@ -1708,8 +1790,8 @@ export default function App() {
             <div className="lg:col-span-7 space-y-6">
               <div
                 className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-[11px] font-code uppercase tracking-[0.14em] ${isDark
-                    ? 'bg-[#0e1015]/80 border-[#5685ff]/30 text-[#5685ff]'
-                    : 'bg-[#ffffff]/85 border-[#2f5bea]/30 text-[#2f5bea]'
+                  ? 'bg-[#0e1015]/80 border-[#5685ff]/30 text-[#5685ff]'
+                  : 'bg-[#ffffff]/85 border-[#2f5bea]/30 text-[#2f5bea]'
                   }`}
               >
                 <Zap className="w-3.5 h-3.5" />
@@ -1742,8 +1824,8 @@ export default function App() {
                   <a
                     href="#work"
                     className={`px-6 py-3 rounded-lg border font-ui text-sm font-medium transition-colors inline-flex items-center gap-2 ${isDark
-                        ? 'border-[#e6e9f0]/20 hover:bg-[#e6e9f0]/10'
-                        : 'border-[#0b1220]/25 hover:bg-[#0b1220]/5'
+                      ? 'border-[#e6e9f0]/20 hover:bg-[#e6e9f0]/10'
+                      : 'border-[#0b1220]/25 hover:bg-[#0b1220]/5'
                       }`}
                   >
                     Explore Case Studies
@@ -1857,8 +1939,8 @@ export default function App() {
                         </div>
                         <span
                           className={`text-[11px] font-ui uppercase tracking-widest px-2.5 py-1 rounded-full border ${isDark
-                              ? 'border-[#5685ff]/25 text-[#5685ff]'
-                              : 'border-[#2f5bea]/25 text-[#2f5bea]'
+                            ? 'border-[#5685ff]/25 text-[#5685ff]'
+                            : 'border-[#2f5bea]/25 text-[#2f5bea]'
                             }`}
                         >
                           {svc.metric}
@@ -1914,8 +1996,8 @@ export default function App() {
                   <div className="flex flex-col items-center lg:items-center text-center">
                     <div
                       className={`relative z-10 w-12 h-12 rounded-full border flex items-center justify-center mb-5 ${isDark
-                          ? 'bg-[#08090b] border-[#5685ff]/50'
-                          : 'bg-[#f5f7fb] border-[#2f5bea]/50'
+                        ? 'bg-[#08090b] border-[#5685ff]/50'
+                        : 'bg-[#f5f7fb] border-[#2f5bea]/50'
                         }`}
                     >
                       <Icon className={`w-5 h-5 ${accentGold}`} />
@@ -1968,10 +2050,10 @@ export default function App() {
                       key={tab}
                       onClick={() => setActiveFilter(tab)}
                       className={`px-4 py-2 rounded-full border transition-all ${active
-                          ? 'bg-[#5685ff] text-white border-transparent font-semibold scale-105'
-                          : isDark
-                            ? 'border-[#5685ff]/25 text-[#8a93a6] hover:text-[#e6e9f0]'
-                            : 'border-[#0b1220]/20 text-[#556070] hover:text-[#0b1220]'
+                        ? 'bg-[#5685ff] text-white border-transparent font-semibold scale-105'
+                        : isDark
+                          ? 'border-[#5685ff]/25 text-[#8a93a6] hover:text-[#e6e9f0]'
+                          : 'border-[#0b1220]/20 text-[#556070] hover:text-[#0b1220]'
                         }`}
                     >
                       {tab}
@@ -2058,8 +2140,8 @@ export default function App() {
                       key={curr}
                       onClick={() => handleCurrencySwitch(curr)}
                       className={`px-4 py-1.5 rounded-full transition-all font-semibold ${currency === curr
-                          ? 'bg-[#5685ff] text-white'
-                          : mutedText
+                        ? 'bg-[#5685ff] text-white'
+                        : mutedText
                         }`}
                     >
                       {curr === 'INR' ? '₹ INR' : '$ USD'}
@@ -2078,9 +2160,9 @@ export default function App() {
                     </div>
                     <input
                       type="range"
-                      min={currency === 'INR' ? 50000 : 2000}
-                      max={currency === 'INR' ? 5000000 : 150000}
-                      step={currency === 'INR' ? 25000 : 1000}
+                      min={currency === 'INR' ? 5000 : 60}
+                      max={currency === 'INR' ? 100000 : 150000}
+                      step={currency === 'INR' ? 5000 : 1000}
                       value={adBudget}
                       onChange={(e) => setAdBudget(Number(e.target.value))}
                       className="w-full accent-[#5685ff] cursor-pointer"
@@ -2342,8 +2424,8 @@ export default function App() {
                         </p>
                         <dl
                           className={`rounded-lg border divide-y font-ui text-sm ${isDark
-                              ? 'border-[#5685ff]/20 divide-white/[0.07] bg-[#0e1015]/70'
-                              : 'border-[#0b1220]/12 divide-[#0b1220]/10 bg-white'
+                            ? 'border-[#5685ff]/20 divide-white/[0.07] bg-[#0e1015]/70'
+                            : 'border-[#0b1220]/12 divide-[#0b1220]/10 bg-white'
                             }`}
                         >
                           {[
@@ -2444,8 +2526,8 @@ export default function App() {
                             value={formData.budget}
                             onChange={(e) => setFormData({ ...formData, budget: e.target.value })}
                             className={`w-full px-4 py-3 rounded-lg border text-sm focus:outline-none focus:border-[#5685ff] focus:ring-2 focus:ring-[#5685ff]/20 transition-shadow ${isDark
-                                ? 'bg-[#08090b] border-[#5685ff]/20 text-[#e6e9f0]'
-                                : 'bg-[#f5f7fb] border-[#0b1220]/20 text-[#0b1220]'
+                              ? 'bg-[#08090b] border-[#5685ff]/20 text-[#e6e9f0]'
+                              : 'bg-[#f5f7fb] border-[#0b1220]/20 text-[#0b1220]'
                               }`}
                           >
                             <option>Under ₹2L / month</option>
@@ -2462,8 +2544,8 @@ export default function App() {
                             value={formData.goal}
                             onChange={(e) => setFormData({ ...formData, goal: e.target.value })}
                             className={`w-full px-4 py-3 rounded-lg border text-sm focus:outline-none focus:border-[#5685ff] focus:ring-2 focus:ring-[#5685ff]/20 transition-shadow ${isDark
-                                ? 'bg-[#08090b] border-[#5685ff]/20 text-[#e6e9f0]'
-                                : 'bg-[#f5f7fb] border-[#0b1220]/20 text-[#0b1220]'
+                              ? 'bg-[#08090b] border-[#5685ff]/20 text-[#e6e9f0]'
+                              : 'bg-[#f5f7fb] border-[#0b1220]/20 text-[#0b1220]'
                               }`}
                           >
                             <option>Scale Paid Ads & ROAS</option>
@@ -2491,8 +2573,8 @@ export default function App() {
                         <div
                           role="alert"
                           className={`flex items-start gap-2.5 p-3.5 rounded-lg border text-sm ${isDark
-                              ? 'bg-[#ff6b6b]/10 border-[#ff6b6b]/40 text-[#ffb3b3]'
-                              : 'bg-[#d92d20]/8 border-[#d92d20]/35 text-[#b42318]'
+                            ? 'bg-[#ff6b6b]/10 border-[#ff6b6b]/40 text-[#ffb3b3]'
+                            : 'bg-[#d92d20]/8 border-[#d92d20]/35 text-[#b42318]'
                             }`}
                         >
                           <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
@@ -2570,8 +2652,8 @@ export default function App() {
           <div
             onClick={(e) => e.stopPropagation()}
             className={`animate-modal-in w-full max-w-2xl rounded-2xl border p-7 sm:p-9 max-h-[90vh] overflow-y-auto ${isDark
-                ? 'bg-[#0e1015] border-[#5685ff]/30 text-[#e6e9f0]'
-                : 'bg-[#ffffff] border-[#0b1220]/20 text-[#0b1220]'
+              ? 'bg-[#0e1015] border-[#5685ff]/30 text-[#e6e9f0]'
+              : 'bg-[#ffffff] border-[#0b1220]/20 text-[#0b1220]'
               }`}
           >
             <div className="flex items-start justify-between gap-4 mb-5">
@@ -2659,3 +2741,6 @@ export default function App() {
     </div>
   );
 }
+
+
+
