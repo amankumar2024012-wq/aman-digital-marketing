@@ -1322,7 +1322,7 @@ export default function App() {
       setAdBudget(6000);
       setAov(85);
     } else {
-      setAdBudget(500000);
+      setAdBudget(5000);
       setAov(2500);
     }
   };
