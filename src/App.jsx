@@ -1,9 +1,3 @@
-
-
-
-
-
-
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import {
   TrendingUp,
@@ -34,28 +28,15 @@ import {
   Rocket,
   Activity,
 } from 'lucide-react';
+import { flushSync } from 'react-dom';
 
 // ============================================================================
 // EMAIL SETUP (FormSubmit.co) — no API key needed
-// Form submit hone par saari details (name, email, website, budget, goal,
-// message, time) seedha CONTACT_EMAIL par aa jaayengi.
-//
-// ONE-TIME ACTIVATION: site live karne ke baad pehli baar form submit karo.
-// Gmail par FormSubmit ki "Activate Form" mail aayegi (Spam/Promotions bhi
-// check karo) -> usme button dabao. Uske baad har submission inbox me aayega.
-//
-// Optional: activation ke baad FormSubmit ek random alias URL deta hai
-// (email chhupane ke liye). Use .env me daalo:
-//   VITE_FORM_ENDPOINT=https://formsubmit.co/ajax/<your-random-alias>
 // ============================================================================
 const CONTACT_EMAIL = 'amankumar2024012@gmail.com';
 const FORM_ENDPOINT =
   import.meta.env?.VITE_FORM_ENDPOINT || `https://formsubmit.co/ajax/${CONTACT_EMAIL}`;
 
-// Fallback sender: a normal HTML form POST into a hidden iframe.
-// Browsers do not apply CORS to form posts, so this still works when the
-// AJAX call is blocked ("No 'Access-Control-Allow-Origin' header" on localhost).
-// The response page is cross-origin, so we only know that it loaded, not its content.
 function sendViaHiddenForm(endpoint, fields) {
   return new Promise((resolve, reject) => {
     const frameName = 'form-target-' + Math.random().toString(36).slice(2);
@@ -93,7 +74,6 @@ function sendViaHiddenForm(endpoint, fields) {
 
     iframe.addEventListener('load', () => {
       try {
-        // Same-origin about:blank = the empty iframe's own initial load, not the response
         if (iframe.contentWindow.location.href === 'about:blank') return;
       } catch (_) {
         // Cross-origin access throws = the real response page has loaded
@@ -135,10 +115,6 @@ function useInView(threshold = 0.2) {
 
 // ============================================================================
 // INTERACTIVE 3D CANVAS ENGINE
-// Lit icosahedron + counter-rotating inner core + gyroscope rings + orbiting
-// particles with constellation links + parallax starfield + soft pulses.
-// Tuned to be subtle (low alpha, slow motion) so it reads as premium depth,
-// not visual noise. Reacts to: mouse / touch, scroll speed, idle drift, clicks.
 // ============================================================================
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -153,17 +129,14 @@ const project3D = (x, y, z, scale, centerX, centerY) => {
 };
 
 const rotate3D = (x, y, z, rotX, rotY, rotZ = 0) => {
-  // Rotate Z
   const cz = Math.cos(rotZ);
   const sz = Math.sin(rotZ);
   const x0 = x * cz - y * sz;
   const y0 = x * sz + y * cz;
-  // Rotate Y
   const cy = Math.cos(rotY);
   const sy = Math.sin(rotY);
   const x1 = x0 * cy - z * sy;
   const z1 = x0 * sy + z * cy;
-  // Rotate X
   const cx = Math.cos(rotX);
   const sx = Math.sin(rotX);
   const y2 = y0 * cx - z1 * sx;
@@ -193,7 +166,7 @@ function Interactive3DCanvas({ isDark }) {
 
     const m = mouseRef.current;
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2); // crisp on retina, capped for speed
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     let width = 0;
     let height = 0;
     let rafId = 0;
@@ -208,13 +181,11 @@ function Interactive3DCanvas({ isDark }) {
     resize();
     const isMobile = width < 768;
 
-    // ---- Palette -----------------------------------------------------------
-    const am = isDark ? 0.72 : 0.6; // overall alpha multiplier (kept subtle for a premium look)
-    const brassRGB = isDark ? '86, 133, 255' : '47, 91, 234';
-    const terraRGB = isDark ? '34, 211, 238' : '8, 145, 178';
-    const starRGB = isDark ? '170, 195, 255' : '47, 91, 234';
+    const am = isDark ? 0.72 : 0.6;
+    const brassRGB = isDark ? '244, 87, 15' : '168, 60, 22';
+    const terraRGB = isDark ? '201, 184, 166' : '8, 145, 178';
+    const starRGB = isDark ? '170, 195, 255' : '168, 60, 22';
 
-    // ---- Icosahedron geometry (vertices, edges, faces) ---------------------
     const phi = (1 + Math.sqrt(5)) / 2;
     const baseVerts = [
       [-1, phi, 0], [1, phi, 0], [-1, -phi, 0], [1, -phi, 0],
@@ -249,8 +220,7 @@ function Interactive3DCanvas({ isDark }) {
       }
     }
 
-    // ---- Orbiting particles -----------------------------------------------
-    const particles = Array.from({ length: isMobile ? 26 : 56 }, (_, idx) => {
+    const particles = Array.from({ length: isMobile ? 22 : 56 }, (_, idx) => {
       const theta = Math.random() * Math.PI * 2;
       const phiA = Math.acos(2 * Math.random() - 1);
       const radius = 1.45 + Math.random() * 1.4;
@@ -264,8 +234,7 @@ function Interactive3DCanvas({ isDark }) {
       };
     });
 
-    // ---- Parallax starfield (far background layer) ------------------------
-    const stars = Array.from({ length: isMobile ? 22 : 42 }, () => ({
+    const stars = Array.from({ length: isMobile ? 18 : 42 }, () => ({
       x: Math.random(),
       y: Math.random(),
       z: 0.25 + Math.random() * 0.75,
@@ -286,14 +255,12 @@ function Interactive3DCanvas({ isDark }) {
       const speed = reduceMotion ? 0 : 1;
       time += 0.003 * dt * speed;
 
-      // Pointer follows cursor; when idle (or on touch screens) it drifts on its own
       const idle = now - lastMoveRef.current > 2800;
       const tx = idle ? Math.sin(time * 1.1) * 0.4 : m.targetX;
       const ty = idle ? Math.cos(time * 0.8) * 0.3 : m.targetY;
       m.x += (tx - m.x) * 0.05 * dt;
       m.y += (ty - m.y) * 0.05 * dt;
 
-      // Scrolling fast gives the whole scene a little spin that fades out
       const sy = scrollRef.current;
       kick = kick * 0.92 + clamp((sy - lastSY) * 0.00006, -0.004, 0.004);
       lastSY = sy;
@@ -304,14 +271,13 @@ function Interactive3DCanvas({ isDark }) {
       const rotX = time * 0.35 + m.y * 0.45 + scrollFactor * 0.35;
 
       const breathe = 1 + Math.sin(time * 5) * 0.022;
-      const scale = Math.min(width, height) * (width < 768 ? 0.25 : 0.29) * breathe;
+      const scale = Math.min(width, height) * (width < 768 ? 0.24 : 0.29) * breathe;
       const centerX = (width < 1024 ? width * 0.5 : width * 0.64) - m.x * 18;
       const centerY = height * 0.48 - scrollFactor * 45 - m.y * 12;
       const P = (x, y, z) => project3D(x, y, z, scale, centerX, centerY);
 
       ctx.clearRect(0, 0, width, height);
 
-      // 0. Parallax starfield (moves with mouse + scroll at different depths)
       stars.forEach((s) => {
         const px = (((s.x * width - m.x * 22 * s.z) % width) + width) % width;
         const py = (((s.y * height - sy * 0.06 * s.z) % height) + height) % height;
@@ -322,7 +288,6 @@ function Interactive3DCanvas({ isDark }) {
         ctx.fill();
       });
 
-      // 1. Atmospheric glow behind the globe
       const glow = ctx.createRadialGradient(centerX, centerY, 10, centerX, centerY, scale * 1.9);
       glow.addColorStop(0, `rgba(${brassRGB}, ${isDark ? 0.16 : 0.11})`);
       glow.addColorStop(0.55, `rgba(${terraRGB}, ${isDark ? 0.055 : 0.035})`);
@@ -330,7 +295,6 @@ function Interactive3DCanvas({ isDark }) {
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, width, height);
 
-      // 2. Shockwave pulses (auto every ~5s + on click)
       if (!reduceMotion && now > nextPulseAt) {
         pulsesRef.current.push(now);
         nextPulseAt = now + 9000;
@@ -347,7 +311,6 @@ function Interactive3DCanvas({ isDark }) {
         ctx.stroke();
       });
 
-      // 3. Gyroscope rings with travelling satellites
       RINGS.forEach((ring, idx) => {
         const tiltX = ring.tiltX + Math.sin(time * 1.6 + idx * 2) * 0.18;
         const tiltZ = ring.tiltZ + Math.cos(time * 1.2 + idx) * 0.14;
@@ -380,7 +343,6 @@ function Interactive3DCanvas({ isDark }) {
           ctx.stroke();
         });
 
-        // Satellite riding the ring
         const sg = toWorld(ring.sat + time * ring.spin * 4);
         const sp = P(sg.x, sg.y, sg.z);
         const sAlpha = clamp((1.6 - sg.z) * 0.4, 0.25, 1);
@@ -394,11 +356,9 @@ function Interactive3DCanvas({ isDark }) {
         ctx.fill();
       });
 
-      // 4. Icosahedron: lit translucent faces (depth sorted) + wireframe
       const rv = baseVerts.map((v) => rotate3D(v.x, v.y, v.z, rotX, rotY));
       const pv = rv.map((r) => ({ ...P(r.x, r.y, r.z), z: r.z }));
 
-      // Light follows the cursor
       let lx = m.x * 0.9;
       let ly = m.y * 0.9 - 0.45;
       let lz = -1;
@@ -476,7 +436,6 @@ function Interactive3DCanvas({ isDark }) {
         ctx.fill();
       });
 
-      // 5. Inner counter-rotating wireframe + pulsing core
       const iv = baseVerts.map((v) => {
         const r = rotate3D(v.x * 0.5, v.y * 0.5, v.z * 0.5, -rotX * 1.3, -rotY * 1.6);
         return { ...P(r.x, r.y, r.z), z: r.z };
@@ -501,7 +460,6 @@ function Interactive3DCanvas({ isDark }) {
       ctx.arc(centerX, centerY, coreR, 0, Math.PI * 2);
       ctx.fill();
 
-      // 6. Orbiting particles + constellation links
       const pp = particles.map((p) => {
         const r = rotate3D(p.x, p.y, p.z, rotX * 0.8, rotY + time * p.speed * 140);
         const pr = P(r.x, r.y, r.z);
@@ -525,7 +483,6 @@ function Interactive3DCanvas({ isDark }) {
         }
       }
 
-      // Cursor "magnet": nearby particles link to the pointer
       if (!idle && m.px > -500) {
         const reach = 150;
         pp.forEach((q) => {
@@ -552,7 +509,6 @@ function Interactive3DCanvas({ isDark }) {
       if (!reduceMotion) rafId = requestAnimationFrame(frame);
     };
 
-    // ---- Event listeners ---------------------------------------------------
     scrollRef.current = window.scrollY || 0;
 
     const onResize = () => {
@@ -600,66 +556,46 @@ function Interactive3DCanvas({ isDark }) {
 
 // ============================================================================
 // PREMIUM BACKGROUND SYSTEM
-// Layer 1 (PremiumBackdrop): deep mesh gradient + slow aurora glows + fine grid
-// Layer 2 (Interactive3DCanvas): subtle wireframe globe
-// Layer 3 (PremiumOverlay): vignette + film grain for a polished, tactile finish
 // ============================================================================
 const GRAIN_URL =
   "url(\"data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")";
 
+const METEORS = Array.from({ length: 22 }, (_, i) => ({
+  left: (i * 47) % 115,
+  top: (i * 29) % 70,
+  len: 60 + ((i * 37) % 110),
+  dur: 4 + ((i * 7) % 6),
+  delay: -((i * 13) % 10),
+}));
+
 function PremiumBackdrop({ isDark }) {
   const base = isDark
-    ? 'radial-gradient(1100px 620px at 14% -8%, rgba(86,133,255,0.17), transparent 62%), radial-gradient(900px 560px at 92% 8%, rgba(34,211,238,0.085), transparent 62%), radial-gradient(1000px 700px at 50% 112%, rgba(86,133,255,0.11), transparent 65%), linear-gradient(180deg, #07080b 0%, #0a0c13 45%, #07080b 100%)'
-    : 'radial-gradient(1100px 620px at 14% -8%, rgba(47,91,234,0.13), transparent 62%), radial-gradient(900px 560px at 92% 8%, rgba(8,145,178,0.08), transparent 62%), radial-gradient(1000px 700px at 50% 112%, rgba(47,91,234,0.08), transparent 65%), linear-gradient(180deg, #f8faff 0%, #f1f4fb 50%, #f6f8fd 100%)';
-
-  const gridRGB = isDark ? '255,255,255' : '11,18,32';
-  const gridAlpha = isDark ? 0.035 : 0.05;
-  const gridMask = 'radial-gradient(ellipse 80% 70% at 50% 30%, #000 20%, transparent 80%)';
+    ? 'radial-gradient(120% 70% at 85% 72%, rgba(255,122,24,0.55), rgba(190,62,6,0.25) 35%, transparent 65%), linear-gradient(160deg, #0d0502 0%, #1a0803 45%, #2c0e03 100%)'
+    : 'radial-gradient(120% 70% at 85% 75%, rgba(255,140,50,0.28), transparent 60%), linear-gradient(160deg, #fffaf5 0%, #fbf0e6 100%)';
+  const line = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(26,24,21,0.06)';
 
   return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
-      style={{ background: base }}
-    >
-      {/* Slow drifting aurora glows */}
-      <div
-        className="aurora aurora-a"
-        style={{
-          background: isDark
-            ? 'radial-gradient(circle at 50% 50%, rgba(86,133,255,0.28), transparent 68%)'
-            : 'radial-gradient(circle at 50% 50%, rgba(47,91,234,0.16), transparent 68%)',
-        }}
-      />
-      <div
-        className="aurora aurora-b"
-        style={{
-          background: isDark
-            ? 'radial-gradient(circle at 50% 50%, rgba(34,211,238,0.16), transparent 68%)'
-            : 'radial-gradient(circle at 50% 50%, rgba(8,145,178,0.11), transparent 68%)',
-        }}
-      />
-
-      {/* Fine architectural grid */}
-      <div
-        className="absolute inset-0"
-        style={{
-          backgroundImage: `linear-gradient(to right, rgba(${gridRGB},${gridAlpha}) 1px, transparent 1px), linear-gradient(to bottom, rgba(${gridRGB},${gridAlpha}) 1px, transparent 1px)`,
-          backgroundSize: '72px 72px',
-          WebkitMaskImage: gridMask,
-          maskImage: gridMask,
-        }}
-      />
-
-      {/* Top hairline highlight */}
-      <div
-        className="absolute inset-x-0 top-0 h-px"
-        style={{
-          background: isDark
-            ? 'linear-gradient(90deg, transparent, rgba(122,162,255,0.55), transparent)'
-            : 'linear-gradient(90deg, transparent, rgba(47,91,234,0.4), transparent)',
-        }}
-      />
+    <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden" style={{ background: base }}>
+      {[30, 50, 70].map((x) => (
+        <div key={x} className="absolute inset-y-0 w-px hidden sm:block" style={{ left: `${x}%`, background: line }} />
+      ))}
+      {METEORS.map((m, i) => (
+        <span
+          key={i}
+          className={`meteor ${i % 2 ? 'hidden sm:block' : ''}`}
+          style={{
+            left: `${m.left}%`,
+            top: `${m.top}%`,
+            width: m.len,
+            animationDuration: `${m.dur}s`,
+            animationDelay: `${m.delay}s`,
+            opacity: isDark ? 1 : 0.5,
+          }}
+        />
+      ))}
+      <svg className="absolute inset-x-0 bottom-0 w-full h-[22%]" viewBox="0 0 1200 200" preserveAspectRatio="none">
+        <path d="M0 200 L0 150 L90 120 L170 145 L290 90 L380 135 L500 110 L610 150 L720 80 L830 125 L940 70 L1050 115 L1130 85 L1200 105 L1200 200 Z" fill={isDark ? 'rgba(20,6,1,0.65)' : 'rgba(180,90,40,0.10)'} />
+      </svg>
     </div>
   );
 }
@@ -667,17 +603,15 @@ function PremiumBackdrop({ isDark }) {
 function PremiumOverlay({ isDark }) {
   return (
     <>
-      {/* Vignette: pulls focus to the centre, adds depth */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-[2]"
         style={{
           background: isDark
             ? 'radial-gradient(ellipse 120% 90% at 50% 40%, transparent 55%, rgba(3,4,7,0.55) 100%)'
-            : 'radial-gradient(ellipse 120% 90% at 50% 40%, transparent 60%, rgba(11,18,32,0.07) 100%)',
+            : 'radial-gradient(ellipse 120% 90% at 50% 40%, transparent 60%, rgba(26,24,21,0.07) 100%)',
         }}
       />
-      {/* Film grain: removes gradient banding, gives a premium tactile feel */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-[2]"
@@ -693,7 +627,58 @@ function PremiumOverlay({ isDark }) {
 }
 
 // ============================================================================
-// NEW: SCROLL PROGRESS BAR
+// POND RIPPLE (click / tap par paani jaisi lehar)
+// ============================================================================
+function PondRipple() {
+  const canvasRef = useRef(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    if (!ctx || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    let ripples = [];
+    let raf = 0;
+    const resize = () => {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    };
+    const draw = (now) => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ripples = ripples.filter((r) => now - r.t < 1400);
+      ripples.forEach((r) => {
+        for (let i = 0; i < 3; i++) {
+          const p = (now - r.t) / 1100 - i * 0.13;
+          if (p <= 0 || p >= 1) continue;
+          ctx.beginPath();
+          ctx.arc(r.x, r.y, 170 * (1 - Math.pow(1 - p, 2)), 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(217, 96, 46, ${(1 - p) * 0.55})`;
+          ctx.lineWidth = 2.5 * (1 - p) + 0.5;
+          ctx.stroke();
+        }
+      });
+      raf = ripples.length ? requestAnimationFrame(draw) : 0;
+    };
+    const onDown = (e) => {
+      ripples.push({ x: e.clientX, y: e.clientY, t: performance.now() });
+      if (!raf) raf = requestAnimationFrame(draw);
+    };
+
+    resize();
+    window.addEventListener('resize', resize);
+    window.addEventListener('pointerdown', onDown, { passive: true });
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', resize);
+      window.removeEventListener('pointerdown', onDown);
+    };
+  }, []);
+
+  return <canvas ref={canvasRef} aria-hidden="true" className="fixed inset-0 pointer-events-none z-[60]" />;
+}
+
+// ============================================================================
+// SCROLL PROGRESS BAR
 // ============================================================================
 function ScrollProgress() {
   const barRef = useRef(null);
@@ -717,7 +702,7 @@ function ScrollProgress() {
     <div aria-hidden="true" className="fixed top-0 inset-x-0 h-[3px] z-[70] pointer-events-none">
       <div
         ref={barRef}
-        className="h-full origin-left bg-gradient-to-r from-[#5685ff] via-[#7aa2ff] to-[#22d3ee]"
+        className="h-full origin-left bg-[#f4570f]"
         style={{ transform: 'scaleX(0)' }}
       />
     </div>
@@ -725,7 +710,7 @@ function ScrollProgress() {
 }
 
 // ============================================================================
-// NEW: CURSOR SPOTLIGHT (follows mouse, hidden on touch devices)
+// CURSOR SPOTLIGHT (hidden on touch devices)
 // ============================================================================
 function CursorGlow({ isDark }) {
   const ref = useRef(null);
@@ -757,7 +742,7 @@ function CursorGlow({ isDark }) {
     };
   }, []);
 
-  const rgb = isDark ? '86, 133, 255' : '47, 91, 234';
+  const rgb = isDark ? '244, 87, 15' : '168, 60, 22';
 
   return (
     <div
@@ -770,7 +755,7 @@ function CursorGlow({ isDark }) {
 }
 
 // ============================================================================
-// NEW: ANIMATED COUNTER (counts up when scrolled into view)
+// ANIMATED COUNTER
 // ============================================================================
 function AnimatedCounter({ end, prefix = '', suffix = '', decimals = 0, duration = 1600 }) {
   const ref = useRef(null);
@@ -812,7 +797,7 @@ function AnimatedCounter({ end, prefix = '', suffix = '', decimals = 0, duration
 }
 
 // ============================================================================
-// NEW: TYPEWRITER ROTATING WORD (hero headline)
+// TYPEWRITER ROTATING WORD
 // ============================================================================
 const HERO_WORDS = ['3D Precision', 'Paid Media', 'Technical SEO', 'Smart CRO', 'Retention Flows'];
 
@@ -842,22 +827,23 @@ function RotatingWord({ words }) {
   }, [text, deleting, index, words]);
 
   return (
-    <span className="block min-h-[1.15em]">
-      <span className="bg-gradient-to-r from-[#5685ff] via-[#7aa2ff] to-[#22d3ee] bg-clip-text text-transparent">
+    <span className="block min-h-[1.18em]">
+      <span className="text-[#ff7a2b]">
         {text || '\u00A0'}
       </span>
-      <span className="caret-blink inline-block w-[3px] h-[0.8em] ml-1.5 align-[-0.05em] bg-[#5685ff]" />
+      <span className="caret-blink inline-block w-[3px] h-[0.8em] ml-1.5 align-[-0.05em] bg-[#f4570f]" />
     </span>
   );
 }
 
 // ============================================================================
-// NEW: MAGNETIC WRAPPER (element gently follows the cursor)
+// MAGNETIC WRAPPER (disabled on touch devices)
 // ============================================================================
 function Magnetic({ children, strength = 0.28, className = '' }) {
   const ref = useRef(null);
 
   const onMove = (e) => {
+    if (window.matchMedia('(pointer: coarse)').matches) return;
     const el = ref.current;
     if (!el) return;
     const r = el.getBoundingClientRect();
@@ -882,7 +868,7 @@ function Magnetic({ children, strength = 0.28, className = '' }) {
 }
 
 // ============================================================================
-// NEW: CONFETTI BURST (form success celebration)
+// CONFETTI BURST
 // ============================================================================
 function Confetti() {
   const pieces = useMemo(
@@ -895,7 +881,7 @@ function Confetti() {
           dy: Math.sin(angle) * dist - 40,
           rot: Math.random() * 540,
           delay: Math.random() * 140,
-          color: ['#5685ff', '#7aa2ff', '#22d3ee', '#e6e9f0'][i % 4],
+          color: ['#f4570f', '#ff7a2b', '#c9b8a6', '#edeae3'][i % 4],
           w: 6 + Math.random() * 6,
         };
       }),
@@ -924,12 +910,12 @@ function Confetti() {
 }
 
 // ============================================================================
-// NEW: TRUE ISOMETRIC 3D BAR (front + side + top faces)
+// TRUE ISOMETRIC 3D BAR (responsive width & depth for phones)
 // ============================================================================
-function Bar3D({ pct, front, side, top, depth = 14 }) {
+function Bar3D({ pct, front, side, top, depth = 12 }) {
   return (
     <div
-      className="relative w-14 sm:w-20"
+      className="relative w-10 sm:w-20"
       style={{ height: `${pct}%`, transition: 'height 0.6s cubic-bezier(0.22, 1, 0.36, 1)' }}
     >
       <div className="absolute inset-0 rounded-[2px]" style={{ background: front }} />
@@ -957,7 +943,7 @@ function Bar3D({ pct, front, side, top, depth = 14 }) {
 }
 
 // ============================================================================
-// TRUE CSS 3D TILT CARD WITH SPECULAR LIGHT SHEEN
+// TRUE CSS 3D TILT CARD (disabled on touch devices for smooth mobile UX)
 // ============================================================================
 function TiltCard3D({ children, className = '', maxTilt = 10, onClick }) {
   const cardRef = useRef(null);
@@ -970,6 +956,7 @@ function TiltCard3D({ children, className = '', maxTilt = 10, onClick }) {
 
   const handleMouseMove = useCallback(
     (e) => {
+      if (window.matchMedia('(pointer: coarse)').matches) return;
       if (!cardRef.current) return;
       const rect = cardRef.current.getBoundingClientRect();
       const px = (e.clientX - rect.left) / rect.width;
@@ -1009,12 +996,11 @@ function TiltCard3D({ children, className = '', maxTilt = 10, onClick }) {
       }}
       className={`relative will-change-transform ${className}`}
     >
-      {/* Dynamic Specular Sheen */}
       <div
         className="pointer-events-none absolute inset-0 rounded-[inherit] transition-opacity duration-300 z-10"
         style={{
           opacity: style.hovered ? 1 : 0,
-          background: `radial-gradient(circle at ${style.sheenX}% ${style.sheenY}%, rgba(86, 133, 255, 0.13), transparent 62%)`,
+          background: `radial-gradient(circle at ${style.sheenX}% ${style.sheenY}%, rgba(244, 87, 15, 0.13), transparent 62%)`,
         }}
       />
       {children}
@@ -1026,7 +1012,7 @@ function TiltCard3D({ children, className = '', maxTilt = 10, onClick }) {
 // 3D SCROLL REVEAL WRAPPER
 // ============================================================================
 function Reveal3D({ children, className = '', delay = 0 }) {
-  const [ref, visible] = useInView(0.12);
+  const [ref, visible] = useInView(0.1);
 
   return (
     <div
@@ -1035,9 +1021,9 @@ function Reveal3D({ children, className = '', delay = 0 }) {
         transitionDelay: `${delay}ms`,
         transform: visible
           ? 'perspective(1200px) translateY(0px) rotateX(0deg) scale(1)'
-          : 'perspective(1200px) translateY(34px) rotateX(8deg) scale(0.98)',
+          : 'perspective(1200px) translateY(28px) rotateX(6deg) scale(0.98)',
         opacity: visible ? 1 : 0,
-        transition: 'transform 0.75s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.65s ease-out',
+        transition: 'transform 0.7s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.6s ease-out',
       }}
       className={className}
     >
@@ -1047,9 +1033,68 @@ function Reveal3D({ children, className = '', delay = 0 }) {
 }
 
 // ============================================================================
+// FOOTER: ghoomta hua glass orb
+// ============================================================================
+const ORB_ITEMS = ['Meta', 'Ads', 'GA4', 'SEO', 'CRO', 'CRM', 'UGC', 'A/B', 'Shop', 'Mail', 'ROAS', 'CAPI'];
+
+function GlassOrb() {
+  const boxRef = useRef(null);
+
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    const tiles = Array.from(box.querySelectorAll('[data-tile]'));
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let raf = 0;
+
+    const draw = (now) => {
+      const radius = box.clientWidth * 0.36;
+      const spin = still ? 0.6 : now * 0.00035;
+      tiles.forEach((tile, i) => {
+        const y = (1 - ((i + 0.5) / tiles.length) * 2) * 0.75;
+        const r = Math.sqrt(1 - y * y);
+        const a = i * 2.39996 + spin;
+        const x = Math.cos(a) * r;
+        const z = Math.sin(a) * r;
+        const depth = (z + 1) / 2;
+        tile.style.transform = `translate(-50%, -50%) translate(${x * radius}px, ${y * radius}px) scale(${0.65 + depth * 0.45})`;
+        tile.style.opacity = 0.3 + depth * 0.7;
+        tile.style.zIndex = Math.round(depth * 100);
+      });
+      if (!still) raf = requestAnimationFrame(draw);
+    };
+
+    draw(performance.now());
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  return (
+    <div
+      ref={boxRef}
+      aria-hidden="true"
+      className="relative mx-auto w-[min(78vw,440px)] aspect-square rounded-full border border-white/10"
+      style={{
+        background:
+          'radial-gradient(circle at 35% 25%, rgba(255,255,255,0.10), transparent 30%), radial-gradient(circle at 50% 60%, transparent 40%, rgba(244,87,15,0.28) 100%)',
+        boxShadow: 'inset 0 0 60px rgba(244,87,15,0.18), 0 30px 80px rgba(0,0,0,0.45)',
+      }}
+    >
+      <div className="absolute inset-[7%] rounded-full border border-white/10" />
+      {ORB_ITEMS.map((item) => (
+        <span
+          key={item}
+          data-tile
+          className="absolute left-1/2 top-1/2 w-12 h-12 sm:w-16 sm:h-16 rounded-2xl border border-white/15 bg-[#3a1405]/80 text-[#fff1e6] font-ui text-[11px] sm:text-sm font-semibold flex items-center justify-center"
+        >
+          {item}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+// ============================================================================
 // PORTFOLIO DATA
-// NOTE: Neeche ke case studies, numbers aur testimonials PLACEHOLDER/sample hain.
-// Site live karne se pehle inhe apne real clients aur real results se replace karo.
 // ============================================================================
 const SERVICES = [
   {
@@ -1096,10 +1141,8 @@ const SERVICES = [
   },
 ];
 
-// Bento layout: 3-col grid, rows add up to 3 (2+1, 1+2, 1+2)
 const BENTO_SPANS = ['lg:col-span-2', '', '', 'lg:col-span-2', '', 'lg:col-span-2'];
 
-// Placeholder hero stats (swap with your real numbers)
 const KPIS = [
   {
     label: 'Average Blended ROAS',
@@ -1134,16 +1177,20 @@ function Sparkline({ data, width = 120, height = 44 }) {
   const last = pts[pts.length - 1];
 
   return (
-    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true" className="shrink-0">
+    <svg
+      viewBox={`0 0 ${width} ${height}`}
+      aria-hidden="true"
+      className="w-20 h-9 sm:w-[120px] sm:h-[44px] shrink-0"
+    >
       <defs>
         <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#5685ff" stopOpacity="0.35" />
-          <stop offset="100%" stopColor="#5685ff" stopOpacity="0" />
+          <stop offset="0%" stopColor="#f4570f" stopOpacity="0.35" />
+          <stop offset="100%" stopColor="#f4570f" stopOpacity="0" />
         </linearGradient>
       </defs>
       <polygon points={area} fill={`url(#${gradId})`} />
-      <polyline points={line} fill="none" stroke="#5685ff" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx={last[0]} cy={last[1]} r="2.75" fill="#22d3ee" />
+      <polyline points={line} fill="none" stroke="#f4570f" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx={last[0]} cy={last[1]} r="2.75" fill="#c9b8a6" />
     </svg>
   );
 }
@@ -1293,28 +1340,46 @@ export default function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeSection, setActiveSection] = useState('home');
   const [showTop, setShowTop] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
 
-  // Case Studies Filter & Modal
   const [activeFilter, setActiveFilter] = useState('All');
   const [selectedStudy, setSelectedStudy] = useState(null);
 
-  // 3D ROAS & Growth Estimator State
-  const [currency, setCurrency] = useState('INR'); // 'INR' | 'USD'
-  const [adBudget, setAdBudget] = useState(5000); // ₹5,00,000 default
+  const [currency, setCurrency] = useState('INR');
+  const [adBudget, setAdBudget] = useState(5000);
   const [targetRoas, setTargetRoas] = useState(4.8);
   const [aov, setAov] = useState(2500);
 
-  // Contact / Free Audit Form State
   const [formData, setFormData] = useState(EMPTY_FORM);
   const [formErrors, setFormErrors] = useState({});
-  const [formStatus, setFormStatus] = useState('idle'); // 'idle' | 'sending' | 'success' | 'error'
+  const [formStatus, setFormStatus] = useState('idle');
   const [formServerError, setFormServerError] = useState('');
   const [submittedAt, setSubmittedAt] = useState('');
   const honeypotRef = useRef(null);
 
   const [processLineRef, processLineIn] = useInView(0.3);
 
-  // Switch currency defaults smoothly
+  // Ink reveal: naya theme button se gole me phailta hai
+  const toggleTheme = (e) => {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!document.startViewTransition || reduce) {
+      setIsDark((d) => !d);
+      return;
+    }
+    const box = e.currentTarget.getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+    const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+
+    const transition = document.startViewTransition(() => flushSync(() => setIsDark((d) => !d)));
+    transition.ready.then(() => {
+      document.documentElement.animate(
+        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+        { duration: 750, easing: 'ease-in-out', pseudoElement: '::view-transition-new(root)' }
+      );
+    }).catch(() => {});
+  };
+
   const handleCurrencySwitch = (nextCurr) => {
     if (nextCurr === currency) return;
     setCurrency(nextCurr);
@@ -1327,7 +1392,6 @@ export default function App() {
     }
   };
 
-  // Format currency values
   const formatMoney = (val) => {
     if (currency === 'INR') {
       return new Intl.NumberFormat('en-IN', {
@@ -1343,7 +1407,6 @@ export default function App() {
     }).format(val);
   };
 
-  // ROAS Calculations
   const projectedRevenue = Math.round(adBudget * targetRoas);
   const netGrowth = Math.max(0, projectedRevenue - adBudget);
   const estOrders = Math.max(1, Math.round(projectedRevenue / Math.max(1, aov)));
@@ -1355,9 +1418,6 @@ export default function App() {
       ? CASE_STUDIES
       : CASE_STUDIES.filter((s) => s.category === activeFilter);
 
-  // ------------------------------------------------------------------------
-  // Form Submission -> email via FormSubmit.co
-  // ------------------------------------------------------------------------
   const handleFormSubmit = async (e) => {
     e.preventDefault();
     if (formStatus === 'sending') return;
@@ -1375,7 +1435,6 @@ export default function App() {
     setFormErrors({});
     setFormServerError('');
 
-    // Spam bots fill the hidden honeypot field; pretend success and do nothing
     if (honeypotRef.current?.checked) {
       setFormStatus('success');
       return;
@@ -1394,7 +1453,7 @@ export default function App() {
       _captcha: 'false',
       _honey: '',
       name: formData.name.trim(),
-      email: formData.email.trim(), // FormSubmit isko Reply-To bana deta hai
+      email: formData.email.trim(),
       website: formData.website.trim(),
       monthly_ad_budget: formData.budget,
       primary_goal: formData.goal,
@@ -1412,8 +1471,6 @@ export default function App() {
           body: JSON.stringify(payload),
         });
       } catch (blockedErr) {
-        // The browser blocked the AJAX call (CORS / network), so the request never
-        // reached the server. Send it as a normal form post instead.
         console.warn('AJAX submit was blocked, retrying with hidden form post:', blockedErr);
         await sendViaHiddenForm(FORM_ENDPOINT.replace('/ajax/', '/'), payload);
         setSubmittedAt(`${stamp} IST`);
@@ -1431,8 +1488,8 @@ export default function App() {
       console.error(
         needsActivation
           ? 'FormSubmit needs one-time activation: open the "Activate Form" email sent to ' +
-          CONTACT_EMAIL +
-          ' (check Spam/Promotions too), click the button, then submit the form again.'
+            CONTACT_EMAIL +
+            ' (check Spam/Promotions too), click the button, then submit the form again.'
           : 'Form submit error:',
         err
       );
@@ -1452,16 +1509,18 @@ export default function App() {
     setFormData(EMPTY_FORM);
   };
 
-  // Close modal on Escape
+  // Close modal / turn off flashlight on Escape
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === 'Escape') setSelectedStudy(null);
+      if (e.key === 'Escape') {
+        setSelectedStudy(null);
+        setMobileMenuOpen(false);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  // Scroll-spy for navbar + back-to-top visibility
   useEffect(() => {
     const observer = new IntersectionObserver(
       (entries) => {
@@ -1476,7 +1535,10 @@ export default function App() {
       if (el) observer.observe(el);
     });
 
-    const onScroll = () => setShowTop(window.scrollY > 700);
+    const onScroll = () => {
+      setShowTop(window.scrollY > 700);
+      setScrolled(window.scrollY > 20);
+    };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
 
@@ -1486,19 +1548,17 @@ export default function App() {
     };
   }, []);
 
-  // Theme tokens
-  const themeBg = isDark ? 'bg-[#08090b] text-[#e6e9f0]' : 'bg-[#f5f7fb] text-[#0b1220]';
+  const themeBg = isDark ? 'bg-[#11100e] text-[#edeae3]' : 'bg-[#f6f4ef] text-[#1a1815]';
   const surfaceCard = isDark
-    ? 'bg-[#0e1015]/80 border-white/[0.08] shadow-[0_20px_50px_rgba(0,0,0,0.5)]'
-    : 'bg-white/90 border-[#0b1220]/10 shadow-[0_12px_32px_rgba(11,18,32,0.06)]';
-  const mutedText = isDark ? 'text-[#8a93a6]' : 'text-[#556070]';
-  const accentGold = isDark ? 'text-[#5685ff]' : 'text-[#2f5bea]';
-  const accentTerra = isDark ? 'text-[#22d3ee]' : 'text-[#0e7490]';
-  const hairline = isDark ? 'border-white/[0.07]' : 'border-[#0b1220]/10';
-  const positive = isDark ? 'text-emerald-400' : 'text-emerald-600';
+    ? 'bg-[#191816]/80 border-white/[0.08] shadow-[0_20px_50px_rgba(0,0,0,0.5)]'
+    : 'bg-white/90 border-[#1a1815]/10 shadow-[0_12px_32px_rgba(26,24,21,0.06)]';
+  const mutedText = isDark ? 'text-[#a19c92]' : 'text-[#5f5a52]';
+  const accentGold = isDark ? 'text-[#e8804f]' : 'text-[#a83c16]';
+  const accentTerra = isDark ? 'text-[#c9b8a6]' : 'text-[#6f5a48]';
+  const hairline = isDark ? 'border-white/[0.07]' : 'border-[#1a1815]/10';
   const inputBase = isDark
-    ? 'bg-[#08090b]/80 border-[#5685ff]/20 text-[#e6e9f0] placeholder:text-[#8a93a6]/50'
-    : 'bg-[#f5f7fb] border-[#0b1220]/20 text-[#0b1220] placeholder:text-[#556070]/60';
+    ? 'bg-[#11100e]/80 border-[#f4570f]/20 text-[#edeae3] placeholder:text-[#a19c92]/50'
+    : 'bg-[#f6f4ef] border-[#1a1815]/20 text-[#1a1815] placeholder:text-[#5f5a52]/60';
 
   const navLinks = [
     { label: 'Home', href: '#home' },
@@ -1512,30 +1572,34 @@ export default function App() {
 
   const barPalette = {
     budget: {
-      front: 'linear-gradient(to top, #1c2230, #3b445a)',
-      side: '#131824',
-      top: '#566077',
+      front: 'linear-gradient(to top, #24221f, #4a4640)',
+      side: '#1a1917',
+      top: '#66615a',
     },
     growth: {
-      front: 'linear-gradient(to top, #0e7490, #22d3ee)',
-      side: '#0a5568',
-      top: '#67e8f9',
+      front: 'linear-gradient(to top, #8a7562, #c9b8a6)',
+      side: '#5e4f42',
+      top: '#e3d8cc',
     },
     revenue: {
-      front: 'linear-gradient(to top, #2f5bea, #5685ff, #8fb0ff)',
-      side: '#1f3fa8',
-      top: '#b7ccff',
+      front: 'linear-gradient(to top, #a83c16, #f4570f, #e8804f)',
+      side: '#7c2d11',
+      top: '#f2ab87',
     },
   };
 
   return (
     <div className={`relative min-h-screen w-full overflow-x-hidden transition-colors duration-500 ${themeBg}`}>
-      {/* Google Fonts + Marquee & 3D Utilities */}
       <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&display=swap');
         @import url('https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
 
         html {
           scroll-behavior: smooth;
+          overflow-x: hidden;
+        }
+        body {
+          overflow-x: hidden;
         }
         .font-display {
           font-family: 'Inter Tight', 'Inter', system-ui, sans-serif;
@@ -1551,14 +1615,43 @@ export default function App() {
         .font-code {
           font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
         }
-        .grad-text {
-          background: linear-gradient(90deg, #5685ff, #22d3ee);
+        ::view-transition-old(root),
+        ::view-transition-new(root) {
+          animation: none;
+          mix-blend-mode: normal;
+        }
+        .liquid-glass {
+          -webkit-backdrop-filter: blur(14px) saturate(190%);
+          backdrop-filter: blur(14px) saturate(190%);
+          box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), inset 0 -10px 22px rgba(255,255,255,0.04), 0 10px 30px rgba(0,0,0,0.22);
+        }
+        .font-serif-i { font-family: 'Instrument Serif', Georgia, serif; font-style: italic; font-weight: 400; }
+        .footer-grad {
+          display: inline-block;
+          padding: 0 0.08em 0.12em;
+          margin-bottom: -0.12em;
+          background: linear-gradient(90deg, #ffffff, #ffc999 45%, #ff8a1f 75%, #ff4200);
           -webkit-background-clip: text;
           background-clip: text;
           color: transparent;
         }
+        .meteor {
+          position: absolute;
+          height: 2px;
+          border-radius: 9px;
+          background: linear-gradient(90deg, #ffd9a8, rgba(255,120,30,0.5) 25%, transparent);
+          rotate: -35deg;
+          animation: meteorFall linear infinite;
+        }
+        @keyframes meteorFall {
+          0% { translate: 160px -112px; }
+          100% { translate: -340px 238px; }
+        }
+        @media (prefers-reduced-motion: reduce) { .meteor { animation: none !important; } }
+        .grad-text {
+          color: #ff7a2b;
+        }
 
-        /* Marquee rows */
         @keyframes marqueeScroll {
           0% { transform: translateX(0); }
           100% { transform: translateX(-50%); }
@@ -1582,7 +1675,6 @@ export default function App() {
           animation-play-state: paused;
         }
 
-        /* Premium aurora glows */
         .aurora {
           position: absolute;
           border-radius: 9999px;
@@ -1590,15 +1682,15 @@ export default function App() {
           will-change: transform;
         }
         .aurora-a {
-          width: 620px;
-          height: 620px;
+          width: min(620px, 90vw);
+          height: min(620px, 90vw);
           top: -12%;
           left: -8%;
           animation: auroraA 26s ease-in-out infinite alternate;
         }
         .aurora-b {
-          width: 560px;
-          height: 560px;
+          width: min(560px, 85vw);
+          height: min(560px, 85vw);
           bottom: -14%;
           right: -6%;
           animation: auroraB 32s ease-in-out infinite alternate;
@@ -1612,14 +1704,12 @@ export default function App() {
           100% { transform: translate3d(-80px, -60px, 0) scale(0.95); }
         }
 
-        /* Typewriter caret */
         @keyframes caretBlink {
           0%, 49% { opacity: 1; }
           50%, 100% { opacity: 0; }
         }
         .caret-blink { animation: caretBlink 1s steps(1) infinite; }
 
-        /* Hero scroll hint */
         @keyframes scrollDot {
           0% { transform: translateY(0); opacity: 1; }
           70% { transform: translateY(12px); opacity: 0; }
@@ -1627,14 +1717,12 @@ export default function App() {
         }
         .scroll-dot { animation: scrollDot 1.8s ease-in-out infinite; }
 
-        /* Modal entrance */
         @keyframes modalIn {
           0% { opacity: 0; transform: perspective(1000px) translateY(24px) rotateX(10deg) scale(0.96); }
           100% { opacity: 1; transform: perspective(1000px) translateY(0) rotateX(0) scale(1); }
         }
         .animate-modal-in { animation: modalIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
 
-        /* Confetti */
         .confetti-piece {
           position: absolute;
           border-radius: 2px;
@@ -1655,56 +1743,53 @@ export default function App() {
         }
       `}</style>
 
-      {/* Scroll progress bar */}
       <ScrollProgress />
-
-      {/* Premium mesh-gradient backdrop (aurora + fine grid) */}
+      <PondRipple />
       <PremiumBackdrop isDark={isDark} />
+      
+      
+      
 
-      {/* Real-Time Interactive 3D Canvas Background */}
-      <Interactive3DCanvas isDark={isDark} />
-
-      {/* Cursor spotlight */}
-      <CursorGlow isDark={isDark} />
-
-      {/* Vignette + film grain finish */}
-      <PremiumOverlay isDark={isDark} />
 
       {/* ====================================================================
           STICKY GLASSMORPHIC NAVBAR
       ==================================================================== */}
       <header className="fixed top-3 inset-x-0 z-40 px-3 sm:px-6">
         <div
-          className={`max-w-6xl mx-auto h-14 rounded-xl border backdrop-blur-xl px-3 sm:px-4 flex items-center justify-between transition-colors duration-300 ${isDark
-            ? 'bg-[#0b0d12]/70 border-white/[0.08]'
-            : 'bg-white/75 border-[#0b1220]/10'
-            }`}
+          className={`max-w-7xl mx-auto h-16 rounded-2xl border px-3 sm:px-4 flex items-center justify-between gap-2 transition-colors duration-300 ${
+            scrolled || mobileMenuOpen
+              ? isDark ? 'liquid-glass bg-[#1a0803]/55 border-white/10' : 'liquid-glass bg-white/60 border-white/70'
+              : 'border-transparent'
+          }`}
         >
           {/* Brand */}
-          <a href="#home" className="flex items-center gap-2.5 group">
-            <div className="w-8 h-8 rounded-lg bg-[#5685ff] flex items-center justify-center text-white font-display text-base shadow-[0_0_22px_rgba(86,133,255,0.45)] group-hover:scale-110 transition-transform duration-300">
+          <a href="#home" className="flex items-center gap-2 sm:gap-2.5 group min-w-0">
+            <div className="w-8 h-8 shrink-0 rounded-lg bg-[#f4570f] flex items-center justify-center text-white font-display text-base shadow-[0_0_22px_rgba(244,87,15,0.45)] group-hover:scale-110 transition-transform duration-300">
               A
             </div>
-            <div className="font-display text-lg leading-none">
+            <div className="font-display text-base sm:text-lg leading-none truncate">
               Aman Digital
-              <span className={`font-code text-[10px] font-normal ml-2 ${mutedText}`}>/ growth</span>
+              <span className={`hidden sm:inline font-code text-[10px] font-normal ml-2 ${mutedText}`}>
+                / growth
+              </span>
             </div>
           </a>
 
-          {/* Desktop Navigation with scroll-spy */}
-          <nav className="hidden lg:flex items-center gap-1 font-ui text-[13px]">
+          {/* Desktop Navigation */}
+          <nav className={`hidden lg:flex items-center gap-1 font-ui text-[13px] p-1.5 rounded-2xl border ${isDark ? 'border-white/15' : 'border-[#1a1815]/10'}`}>
             {navLinks.map((link) => {
               const isActive = activeSection === link.href.slice(1);
               return (
                 <a
                   key={link.href}
                   href={link.href}
-                  className={`px-3 py-1.5 rounded-lg transition-colors ${isActive
-                    ? isDark
-                      ? 'bg-white/[0.07] text-white'
-                      : 'bg-[#0b1220]/[0.06] text-[#0b1220]'
-                    : `${mutedText} ${isDark ? 'hover:text-white' : 'hover:text-[#0b1220]'}`
-                    }`}
+                  className={`px-3 py-2 rounded-xl transition-colors ${
+                    isActive
+                      ? isDark
+                        ? 'bg-white/[0.07] text-white'
+                        : 'bg-[#1a1815]/[0.06] text-[#1a1815]'
+                      : `${mutedText} ${isDark ? 'hover:text-white' : 'hover:text-[#1a1815]'}`
+                  }`}
                 >
                   {link.label}
                 </a>
@@ -1713,12 +1798,14 @@ export default function App() {
           </nav>
 
           {/* Actions */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {/* Theme Toggle */}
             <button
-              onClick={() => setIsDark((d) => !d)}
+              onClick={toggleTheme}
               aria-label="Toggle Theme"
-              className={`p-2 rounded-lg border transition-colors ${hairline} ${isDark ? 'hover:bg-white/[0.07] text-[#e6e9f0]' : 'hover:bg-[#0b1220]/[0.06] text-[#0b1220]'
-                }`}
+              className={`p-2 rounded-lg border transition-colors ${hairline} ${
+                isDark ? 'hover:bg-white/[0.07] text-[#edeae3]' : 'hover:bg-[#1a1815]/[0.06] text-[#1a1815]'
+              }`}
             >
               {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
@@ -1727,7 +1814,7 @@ export default function App() {
               <Magnetic strength={0.2}>
                 <a
                   href="#contact"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#5685ff] text-white font-ui text-[13px] font-medium shadow-[0_0_24px_rgba(86,133,255,0.35)] hover:bg-[#6b95ff] transition-colors"
+                  className={`inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full font-ui text-[13px] font-semibold transition-transform hover:scale-105 ${isDark ? 'bg-white text-[#130501]' : 'bg-[#130501] text-white'}`}
                 >
                   Book Free Audit
                   <ArrowUpRight className="w-3.5 h-3.5" />
@@ -1748,16 +1835,18 @@ export default function App() {
         {/* Mobile Menu Drawer */}
         {mobileMenuOpen && (
           <div
-            className={`lg:hidden max-w-6xl mx-auto mt-2 rounded-xl border backdrop-blur-xl p-3 space-y-1 font-ui ${isDark ? 'bg-[#0b0d12]/90 border-white/[0.08]' : 'bg-white/95 border-[#0b1220]/10'
-              }`}
+            className={`lg:hidden max-w-6xl mx-auto mt-2 rounded-xl border backdrop-blur-xl p-3 space-y-1 font-ui shadow-2xl ${
+              isDark ? 'bg-[#161513]/95 border-white/[0.08]' : 'bg-white/95 border-[#1a1815]/10'
+            }`}
           >
             {navLinks.map((link) => (
               <a
                 key={link.href}
                 href={link.href}
                 onClick={() => setMobileMenuOpen(false)}
-                className={`block px-3 py-2.5 rounded-lg text-sm font-medium ${activeSection === link.href.slice(1) ? accentGold : ''
-                  }`}
+                className={`block px-3 py-2.5 rounded-lg text-sm font-medium ${
+                  activeSection === link.href.slice(1) ? accentGold : ''
+                }`}
               >
                 {link.label}
               </a>
@@ -1765,7 +1854,7 @@ export default function App() {
             <a
               href="#contact"
               onClick={() => setMobileMenuOpen(false)}
-              className="mt-2 w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-[#5685ff] text-white text-sm font-semibold"
+              className="mt-2 w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-[#f4570f] text-white text-sm font-semibold"
             >
               Book Free Audit
               <ArrowUpRight className="w-4 h-4" />
@@ -1779,54 +1868,56 @@ export default function App() {
       ==================================================================== */}
       <main className="relative z-10">
         {/* ------------------------------------------------------------------
-            1. HERO SECTION (TYPEWRITER HEADLINE + COUNTING KPI CARDS)
+            1. HERO SECTION
         ------------------------------------------------------------------ */}
         <section
           id="home"
-          className="relative min-h-screen pt-28 pb-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto flex flex-col justify-center"
+          className="relative min-h-screen pt-24 pb-16 sm:pt-28 sm:pb-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto flex flex-col justify-center"
         >
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-            {/* Left Column: Editorial 3D Headline */}
-            <div className="lg:col-span-7 space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            {/* Left Column */}
+            <div className="lg:col-span-7 space-y-5 sm:space-y-6">
               <div
-                className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-[11px] font-code uppercase tracking-[0.14em] ${isDark
-                  ? 'bg-[#0e1015]/80 border-[#5685ff]/30 text-[#5685ff]'
-                  : 'bg-[#ffffff]/85 border-[#2f5bea]/30 text-[#2f5bea]'
-                  }`}
+                className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full border text-[10px] sm:text-[11px] font-code uppercase tracking-[0.12em] sm:tracking-[0.14em] ${
+                  isDark
+                    ? 'bg-[#191816]/80 border-[#f4570f]/30 text-[#e8804f]'
+                    : 'bg-[#ffffff]/85 border-[#a83c16]/30 text-[#a83c16]'
+                }`}
               >
-                <Zap className="w-3.5 h-3.5" />
+                <Zap className="w-3.5 h-3.5 shrink-0" />
                 Performance Marketing · SEO · CRO
               </div>
 
-              <h1 className="font-display text-5xl sm:text-6xl lg:text-7xl leading-[1.04] tracking-tight">
+              <h1 className="font-display text-4xl sm:text-6xl lg:text-7xl leading-[1.06] tracking-tight">
                 Scaling Ambitious Brands with
                 <RotatingWord words={HERO_WORDS} />
                 <span>& Data.</span>
               </h1>
 
-              <p className={`font-body text-lg sm:text-xl leading-relaxed max-w-2xl ${mutedText}`}>
+              <p className={`font-body text-base sm:text-xl leading-relaxed max-w-2xl ${mutedText}`}>
                 I help D2C and B2B SaaS founders turn unpredictable ad spend into compounding
                 revenue systems—combining high-converting paid media, technical SEO, and retention
                 engineering.
               </p>
 
-              <div className="flex flex-wrap items-center gap-4 pt-2">
-                <Magnetic>
+              <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 sm:gap-4 pt-2">
+                <Magnetic className="w-full sm:w-auto">
                   <a
                     href="#contact"
-                    className="px-6 py-3 rounded-lg bg-[#5685ff] text-white font-ui text-sm font-semibold tracking-wide shadow-[0_12px_30px_rgba(86,133,255,0.28)] hover:shadow-[0_16px_40px_rgba(86,133,255,0.42)] transition-shadow inline-flex items-center gap-2"
+                    className="w-full sm:w-auto px-6 py-3.5 sm:py-3 rounded-lg bg-[#f4570f] text-white font-ui text-sm font-semibold tracking-wide shadow-[0_12px_30px_rgba(244,87,15,0.28)] hover:shadow-[0_16px_40px_rgba(244,87,15,0.42)] transition-shadow inline-flex items-center justify-center gap-2"
                   >
                     Get Your Free Growth Audit
                     <ArrowUpRight className="w-4 h-4" />
                   </a>
                 </Magnetic>
-                <Magnetic>
+                <Magnetic className="w-full sm:w-auto">
                   <a
                     href="#work"
-                    className={`px-6 py-3 rounded-lg border font-ui text-sm font-medium transition-colors inline-flex items-center gap-2 ${isDark
-                      ? 'border-[#e6e9f0]/20 hover:bg-[#e6e9f0]/10'
-                      : 'border-[#0b1220]/25 hover:bg-[#0b1220]/5'
-                      }`}
+                    className={`w-full sm:w-auto px-6 py-3.5 sm:py-3 rounded-lg border font-ui text-sm font-medium transition-colors inline-flex items-center justify-center gap-2 ${
+                      isDark
+                        ? 'border-[#edeae3]/20 hover:bg-[#edeae3]/10'
+                        : 'border-[#1a1815]/25 hover:bg-[#1a1815]/5'
+                    }`}
                   >
                     Explore Case Studies
                     <ChevronRight className="w-4 h-4" />
@@ -1834,8 +1925,8 @@ export default function App() {
                 </Magnetic>
               </div>
 
-              <div className={`flex items-center gap-2.5 pt-2 font-ui text-xs ${mutedText}`}>
-                <span className="relative flex h-2.5 w-2.5">
+              <div className={`flex items-center gap-2.5 pt-1 font-ui text-xs ${mutedText}`}>
+                <span className="relative flex h-2.5 w-2.5 shrink-0">
                   <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-70 animate-ping" />
                   <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
                 </span>
@@ -1843,7 +1934,7 @@ export default function App() {
               </div>
             </div>
 
-            {/* Right Column: dashboard-style KPI panel */}
+            {/* Right Column: KPI Dashboard */}
             <div className="lg:col-span-5">
               <TiltCard3D
                 maxTilt={5}
@@ -1859,12 +1950,12 @@ export default function App() {
                     <span className={`font-code text-[11px] ${mutedText}`}>growth.dashboard</span>
                     <span className={`font-code text-[10px] ${mutedText}`}>sample data</span>
                   </div>
-                  <div className={`divide-y ${isDark ? 'divide-white/[0.07]' : 'divide-[#0b1220]/10'}`}>
+                  <div className={`divide-y ${isDark ? 'divide-white/[0.07]' : 'divide-[#1a1815]/10'}`}>
                     {KPIS.map((kpi) => (
-                      <div key={kpi.label} className="flex items-center justify-between gap-4 px-5 py-5">
+                      <div key={kpi.label} className="flex items-center justify-between gap-3 sm:gap-4 px-4 py-4 sm:px-5 sm:py-5">
                         <div className="min-w-0">
                           <div className={`font-ui text-xs ${mutedText}`}>{kpi.label}</div>
-                          <div className={`font-display text-4xl sm:text-5xl mt-1 ${isDark ? 'text-white' : 'text-[#0b1220]'}`}>
+                          <div className={`font-display text-3xl sm:text-5xl mt-1 ${isDark ? 'text-white' : 'text-[#1a1815]'}`}>
                             <AnimatedCounter {...kpi.counter} />
                           </div>
                           <div className={`font-ui text-[11px] mt-1 ${mutedText}`}>{kpi.sub}</div>
@@ -1886,62 +1977,63 @@ export default function App() {
           >
             <span className={`font-code text-[10px] uppercase tracking-[0.24em] ${mutedText}`}>Scroll</span>
             <span
-              className={`w-5 h-8 rounded-full border flex justify-center pt-1.5 ${isDark ? 'border-[#5685ff]/40' : 'border-[#2f5bea]/50'
-                }`}
+              className={`w-5 h-8 rounded-full border flex justify-center pt-1.5 ${
+                isDark ? 'border-[#f4570f]/40' : 'border-[#a83c16]/50'
+              }`}
             >
-              <span className="scroll-dot w-1 h-2 rounded-full bg-[#5685ff]" />
+              <span className="scroll-dot w-1 h-2 rounded-full bg-[#f4570f]" />
             </span>
           </a>
         </section>
 
         {/* ------------------------------------------------------------------
-            2. SERVICES SECTION (6 INTERACTIVE 3D-TILT CARDS)
+            2. SERVICES SECTION
         ------------------------------------------------------------------ */}
-        <section id="services" className="py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+        <section id="services" className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
           <Reveal3D>
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-14">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 mb-10 sm:mb-14">
               <div>
                 <p className={`font-code text-[11px] uppercase tracking-[0.16em] ${accentGold} mb-2`}>
                   Core Capabilities
                 </p>
-                <h2 className="font-display text-4xl sm:text-5xl leading-tight">
+                <h2 className="font-display text-3xl sm:text-5xl leading-tight">
                   Full-Funnel Growth <span className="grad-text">Architecture</span>
                 </h2>
               </div>
-              <p className={`font-body text-lg max-w-md ${mutedText}`}>
+              <p className={`font-body text-base sm:text-lg max-w-md ${mutedText}`}>
                 Every channel engineered to work together—acquisition, conversion, and retention
                 under one measurable system.
               </p>
             </div>
           </Reveal3D>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
             {SERVICES.map((svc, idx) => {
               const Icon = svc.icon;
               return (
                 <Reveal3D key={svc.title} delay={idx * 70} className={BENTO_SPANS[idx]}>
                   <TiltCard3D
                     maxTilt={10}
-                    className={`group h-full p-7 rounded-xl border backdrop-blur-md flex flex-col justify-between overflow-hidden ${surfaceCard}`}
+                    className={`group h-full p-6 sm:p-7 rounded-xl border backdrop-blur-md flex flex-col justify-between overflow-hidden ${surfaceCard}`}
                   >
-                    {/* Big ghost index number */}
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none select-none absolute -bottom-4 right-4 font-display text-8xl leading-none opacity-[0.07] group-hover:opacity-[0.14] group-hover:-translate-y-1 transition-all duration-500"
+                      className="pointer-events-none select-none absolute -bottom-4 right-4 font-display text-7xl sm:text-8xl leading-none opacity-[0.07] group-hover:opacity-[0.14] group-hover:-translate-y-1 transition-all duration-500"
                     >
                       {String(idx + 1).padStart(2, '0')}
                     </span>
 
                     <div style={{ transform: 'translateZ(24px)' }}>
-                      <div className="flex items-center justify-between mb-5">
-                        <div className="w-12 h-12 rounded-lg bg-[#5685ff]/10 border border-[#5685ff]/30 flex items-center justify-center group-hover:rotate-6 group-hover:scale-110 transition-transform duration-300">
-                          <Icon className={`w-6 h-6 ${accentGold}`} />
+                      <div className="flex items-center justify-between gap-2 mb-5">
+                        <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-lg bg-[#f4570f]/10 border border-[#f4570f]/30 flex items-center justify-center group-hover:rotate-6 group-hover:scale-110 transition-transform duration-300 shrink-0">
+                          <Icon className={`w-5 h-5 sm:w-6 sm:h-6 ${accentGold}`} />
                         </div>
                         <span
-                          className={`text-[11px] font-ui uppercase tracking-widest px-2.5 py-1 rounded-full border ${isDark
-                            ? 'border-[#5685ff]/25 text-[#5685ff]'
-                            : 'border-[#2f5bea]/25 text-[#2f5bea]'
-                            }`}
+                          className={`text-[10px] sm:text-[11px] font-ui uppercase tracking-widest px-2.5 py-1 rounded-full border ${
+                            isDark
+                              ? 'border-[#f4570f]/25 text-[#e8804f]'
+                              : 'border-[#a83c16]/25 text-[#a83c16]'
+                          }`}
                         >
                           {svc.metric}
                         </span>
@@ -1950,7 +2042,7 @@ export default function App() {
                       <p className={`font-ui text-xs uppercase tracking-wider mb-3 ${accentTerra}`}>
                         {svc.tag}
                       </p>
-                      <p className={`font-body text-base leading-relaxed ${mutedText}`}>
+                      <p className={`font-body text-sm sm:text-base leading-relaxed ${mutedText}`}>
                         {svc.desc}
                       </p>
                     </div>
@@ -1962,29 +2054,29 @@ export default function App() {
         </section>
 
         {/* ------------------------------------------------------------------
-            2.5 NEW: PROCESS TIMELINE
+            2.5 PROCESS TIMELINE
         ------------------------------------------------------------------ */}
-        <section id="process" className="py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+        <section id="process" className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
           <Reveal3D>
-            <div className="text-center max-w-2xl mx-auto mb-16">
+            <div className="text-center max-w-2xl mx-auto mb-12 sm:mb-16">
               <p className={`font-code text-[11px] uppercase tracking-[0.16em] ${accentGold} mb-2`}>
                 How We Work
               </p>
-              <h2 className="font-display text-4xl sm:text-5xl">
+              <h2 className="font-display text-3xl sm:text-5xl">
                 From Audit to <span className="grad-text">Compounding Growth</span>
               </h2>
             </div>
           </Reveal3D>
 
-          <div ref={processLineRef} className="relative grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-10">
-            {/* Animated connecting line (desktop) */}
+          <div ref={processLineRef} className="relative grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-8 sm:gap-y-10">
             <div
               aria-hidden="true"
-              className={`hidden lg:block absolute top-6 left-[12.5%] right-[12.5%] h-px ${isDark ? 'bg-[#5685ff]/15' : 'bg-[#0b1220]/15'
-                }`}
+              className={`hidden lg:block absolute top-6 left-[12.5%] right-[12.5%] h-px ${
+                isDark ? 'bg-[#f4570f]/15' : 'bg-[#1a1815]/15'
+              }`}
             >
               <div
-                className="h-full bg-gradient-to-r from-[#5685ff] to-[#22d3ee] transition-[width] duration-[1800ms] ease-out"
+                className="h-full bg-[#f4570f] transition-[width] duration-[1800ms] ease-out"
                 style={{ width: processLineIn ? '100%' : '0%' }}
               />
             </div>
@@ -1993,28 +2085,29 @@ export default function App() {
               const Icon = step.icon;
               return (
                 <Reveal3D key={step.title} delay={idx * 120}>
-                  <div className="flex flex-col items-center lg:items-center text-center">
+                  <div className="flex flex-col items-center text-center">
                     <div
-                      className={`relative z-10 w-12 h-12 rounded-full border flex items-center justify-center mb-5 ${isDark
-                        ? 'bg-[#08090b] border-[#5685ff]/50'
-                        : 'bg-[#f5f7fb] border-[#2f5bea]/50'
-                        }`}
+                      className={`relative z-10 w-12 h-12 rounded-full border flex items-center justify-center mb-4 sm:mb-5 ${
+                        isDark
+                          ? 'bg-[#11100e] border-[#f4570f]/50'
+                          : 'bg-[#f6f4ef] border-[#a83c16]/50'
+                      }`}
                     >
                       <Icon className={`w-5 h-5 ${accentGold}`} />
-                      <span className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-[#5685ff] text-white font-ui text-[10px] font-bold flex items-center justify-center">
+                      <span className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-[#f4570f] text-white font-ui text-[10px] font-bold flex items-center justify-center">
                         {idx + 1}
                       </span>
                     </div>
                     <TiltCard3D
                       maxTilt={8}
-                      className={`w-full p-6 rounded-xl border backdrop-blur-md ${surfaceCard}`}
+                      className={`w-full p-5 sm:p-6 rounded-xl border backdrop-blur-md ${surfaceCard}`}
                     >
                       <div style={{ transform: 'translateZ(20px)' }}>
                         <p className={`font-code text-[11px] uppercase tracking-[0.16em] mb-2 ${accentTerra}`}>
                           {step.time}
                         </p>
-                        <h3 className="font-display text-2xl mb-2">{step.title}</h3>
-                        <p className={`font-body text-base leading-relaxed ${mutedText}`}>
+                        <h3 className="font-display text-xl sm:text-2xl mb-2">{step.title}</h3>
+                        <p className={`font-body text-sm sm:text-base leading-relaxed ${mutedText}`}>
                           {step.desc}
                         </p>
                       </div>
@@ -2027,21 +2120,20 @@ export default function App() {
         </section>
 
         {/* ------------------------------------------------------------------
-            3. CASE STUDIES SECTION (FILTERABLE 3D PERSPECTIVE CARDS + MODAL)
+            3. CASE STUDIES SECTION
         ------------------------------------------------------------------ */}
-        <section id="work" className="py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+        <section id="work" className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
           <Reveal3D>
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 mb-8 sm:mb-10">
               <div>
                 <p className={`font-code text-[11px] uppercase tracking-[0.16em] ${accentGold} mb-2`}>
                   Selected Case Studies
                 </p>
-                <h2 className="font-display text-4xl sm:text-5xl leading-tight">
+                <h2 className="font-display text-3xl sm:text-5xl leading-tight">
                   Verified Revenue <span className="grad-text">Outcomes</span>
                 </h2>
               </div>
 
-              {/* Filter Tabs */}
               <div className="flex flex-wrap gap-2 font-ui text-xs">
                 {['All', 'Paid Ads', 'SEO', 'CRO', 'Lifecycle'].map((tab) => {
                   const active = activeFilter === tab;
@@ -2049,12 +2141,13 @@ export default function App() {
                     <button
                       key={tab}
                       onClick={() => setActiveFilter(tab)}
-                      className={`px-4 py-2 rounded-full border transition-all ${active
-                        ? 'bg-[#5685ff] text-white border-transparent font-semibold scale-105'
-                        : isDark
-                          ? 'border-[#5685ff]/25 text-[#8a93a6] hover:text-[#e6e9f0]'
-                          : 'border-[#0b1220]/20 text-[#556070] hover:text-[#0b1220]'
-                        }`}
+                      className={`px-3.5 py-2 rounded-full border transition-all ${
+                        active
+                          ? 'bg-[#f4570f] text-white border-transparent font-semibold scale-105'
+                          : isDark
+                            ? 'border-[#f4570f]/25 text-[#a19c92] hover:text-[#edeae3]'
+                            : 'border-[#1a1815]/20 text-[#5f5a52] hover:text-[#1a1815]'
+                      }`}
                     >
                       {tab}
                     </button>
@@ -2064,13 +2157,13 @@ export default function App() {
             </div>
           </Reveal3D>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-7">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-7">
             {filteredStudies.map((study, idx) => (
               <Reveal3D key={study.id} delay={idx * 80}>
                 <TiltCard3D
                   maxTilt={8}
                   onClick={() => setSelectedStudy(study)}
-                  className={`cursor-pointer p-7 sm:p-8 rounded-xl border backdrop-blur-md h-full flex flex-col justify-between group ${surfaceCard}`}
+                  className={`cursor-pointer p-6 sm:p-8 rounded-xl border backdrop-blur-md h-full flex flex-col justify-between group ${surfaceCard}`}
                 >
                   <div style={{ transform: 'translateZ(22px)' }}>
                     <div className="flex items-center justify-between gap-3 mb-4">
@@ -2078,28 +2171,32 @@ export default function App() {
                         {study.category} · {study.client}
                       </span>
                       <ArrowUpRight
-                        className={`w-5 h-5 ${accentGold} group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform`}
+                        className={`w-5 h-5 shrink-0 ${accentGold} group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform`}
                       />
                     </div>
-                    <h3 className="font-display text-3xl leading-snug mb-5">
+                    <h3 className="font-display text-2xl sm:text-3xl leading-snug mb-4 sm:mb-5">
                       {study.headline}
                     </h3>
-                    <p className={`font-body text-base leading-relaxed mb-6 ${mutedText}`}>
+                    <p className={`font-body text-sm sm:text-base leading-relaxed mb-6 ${mutedText}`}>
                       {study.strategy}
                     </p>
                   </div>
 
                   <div
                     style={{ transform: 'translateZ(30px)' }}
-                    className={`pt-5 border-t flex items-center justify-between ${isDark ? 'border-[#5685ff]/15' : 'border-[#0b1220]/12'
-                      }`}
+                    className={`pt-5 border-t flex flex-wrap items-center justify-between gap-3 ${
+                      isDark ? 'border-[#f4570f]/15' : 'border-[#1a1815]/12'
+                    }`}
                   >
-                    <div className="flex items-center gap-4">
-                      <span className={`font-display text-3xl ${accentGold}`}>
+                    <div className="flex flex-wrap items-center gap-2.5 sm:gap-4">
+                      <span className={`font-display text-2xl sm:text-3xl ${accentGold}`}>
                         {study.metric}
                       </span>
-                      <span className={`font-ui text-xs px-2.5 py-1 rounded-full border ${isDark ? 'border-[#e6e9f0]/15 text-[#8a93a6]' : 'border-[#0b1220]/15 text-[#556070]'
-                        }`}>
+                      <span
+                        className={`font-ui text-xs px-2.5 py-1 rounded-full border ${
+                          isDark ? 'border-[#edeae3]/15 text-[#a19c92]' : 'border-[#1a1815]/15 text-[#5f5a52]'
+                        }`}
+                      >
                         {study.secondary}
                       </span>
                     </div>
@@ -2114,35 +2211,34 @@ export default function App() {
         </section>
 
         {/* ------------------------------------------------------------------
-            4. INTERACTIVE 3D ROAS & GROWTH ESTIMATOR (ISOMETRIC BARS)
+            4. INTERACTIVE 3D ROAS & GROWTH ESTIMATOR
         ------------------------------------------------------------------ */}
-        <section id="roas-lab" className="py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+        <section id="roas-lab" className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
           <Reveal3D>
-            <div className={`p-7 sm:p-10 lg:p-12 rounded-2xl border backdrop-blur-md ${surfaceCard}`}>
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-10">
+            <div className={`p-5 sm:p-10 lg:p-12 rounded-2xl border backdrop-blur-md ${surfaceCard}`}>
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8 sm:mb-10">
                 <div>
                   <p className={`font-code text-[11px] uppercase tracking-[0.16em] ${accentGold} mb-2 flex items-center gap-2`}>
                     <Sliders className="w-3.5 h-3.5" />
                     Interactive 3D ROAS Lab
                   </p>
-                  <h2 className="font-display text-4xl sm:text-5xl">
+                  <h2 className="font-display text-3xl sm:text-5xl">
                     Simulate Your <span className="grad-text">Growth Trajectory</span>
                   </h2>
                 </div>
 
-                {/* INR / USD Toggle */}
                 <div
-                  className={`inline-flex p-1 rounded-full border font-ui text-xs ${isDark ? 'border-[#5685ff]/25 bg-[#08090b]/70' : 'border-[#0b1220]/15 bg-[#eaeef6]'
-                    }`}
+                  className={`inline-flex self-start p-1 rounded-full border font-ui text-xs ${
+                    isDark ? 'border-[#f4570f]/25 bg-[#11100e]/70' : 'border-[#1a1815]/15 bg-[#ece8e0]'
+                  }`}
                 >
                   {['INR', 'USD'].map((curr) => (
                     <button
                       key={curr}
                       onClick={() => handleCurrencySwitch(curr)}
-                      className={`px-4 py-1.5 rounded-full transition-all font-semibold ${currency === curr
-                        ? 'bg-[#5685ff] text-white'
-                        : mutedText
-                        }`}
+                      className={`px-4 py-1.5 rounded-full transition-all font-semibold ${
+                        currency === curr ? 'bg-[#f4570f] text-white' : mutedText
+                      }`}
                     >
                       {curr === 'INR' ? '₹ INR' : '$ USD'}
                     </button>
@@ -2150,9 +2246,9 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
                 {/* Sliders */}
-                <div className="lg:col-span-6 space-y-7">
+                <div className="lg:col-span-6 space-y-6 sm:space-y-7">
                   <div>
                     <div className="flex justify-between font-ui text-sm mb-2">
                       <span className={mutedText}>Monthly Ad Budget</span>
@@ -2165,7 +2261,7 @@ export default function App() {
                       step={currency === 'INR' ? 5000 : 1000}
                       value={adBudget}
                       onChange={(e) => setAdBudget(Number(e.target.value))}
-                      className="w-full accent-[#5685ff] cursor-pointer"
+                      className="w-full accent-[#f4570f] cursor-pointer"
                     />
                   </div>
 
@@ -2181,7 +2277,7 @@ export default function App() {
                       step="0.1"
                       value={targetRoas}
                       onChange={(e) => setTargetRoas(Number(e.target.value))}
-                      className="w-full accent-[#22d3ee] cursor-pointer"
+                      className="w-full accent-[#c9b8a6] cursor-pointer"
                     />
                   </div>
 
@@ -2197,36 +2293,39 @@ export default function App() {
                       step={currency === 'INR' ? 100 : 5}
                       value={aov}
                       onChange={(e) => setAov(Number(e.target.value))}
-                      className="w-full accent-[#5685ff] cursor-pointer"
+                      className="w-full accent-[#f4570f] cursor-pointer"
                     />
                   </div>
 
-                  {/* Output Summary Grid */}
-                  <div className="grid grid-cols-3 gap-3 pt-2">
+                  {/* Output Summary Grid (Stacks cleanly on mobile) */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
                     <div
-                      className={`p-4 rounded-lg border ${isDark ? 'bg-[#08090b]/70 border-[#5685ff]/20' : 'bg-[#f5f7fb] border-[#0b1220]/12'
-                        }`}
+                      className={`p-4 rounded-lg border ${
+                        isDark ? 'bg-[#11100e]/70 border-[#f4570f]/20' : 'bg-[#f6f4ef] border-[#1a1815]/12'
+                      }`}
                     >
                       <div className={`text-[11px] font-ui uppercase ${mutedText}`}>Monthly Rev</div>
-                      <div className={`font-display text-2xl sm:text-3xl mt-1 ${accentGold}`}>
+                      <div className={`font-display text-2xl sm:text-2xl lg:text-3xl mt-1 break-words ${accentGold}`}>
                         {formatMoney(projectedRevenue)}
                       </div>
                     </div>
                     <div
-                      className={`p-4 rounded-lg border ${isDark ? 'bg-[#08090b]/70 border-[#5685ff]/20' : 'bg-[#f5f7fb] border-[#0b1220]/12'
-                        }`}
+                      className={`p-4 rounded-lg border ${
+                        isDark ? 'bg-[#11100e]/70 border-[#f4570f]/20' : 'bg-[#f6f4ef] border-[#1a1815]/12'
+                      }`}
                     >
                       <div className={`text-[11px] font-ui uppercase ${mutedText}`}>Est. Orders</div>
-                      <div className="font-display text-2xl sm:text-3xl mt-1">
+                      <div className="font-display text-2xl sm:text-2xl lg:text-3xl mt-1">
                         {estOrders.toLocaleString()}
                       </div>
                     </div>
                     <div
-                      className={`p-4 rounded-lg border ${isDark ? 'bg-[#08090b]/70 border-[#5685ff]/20' : 'bg-[#f5f7fb] border-[#0b1220]/12'
-                        }`}
+                      className={`p-4 rounded-lg border ${
+                        isDark ? 'bg-[#11100e]/70 border-[#f4570f]/20' : 'bg-[#f6f4ef] border-[#1a1815]/12'
+                      }`}
                     >
                       <div className={`text-[11px] font-ui uppercase ${mutedText}`}>Net Over Spend</div>
-                      <div className={`font-display text-2xl sm:text-3xl mt-1 ${accentTerra}`}>
+                      <div className={`font-display text-2xl sm:text-2xl lg:text-3xl mt-1 break-words ${accentTerra}`}>
                         +{formatMoney(netGrowth)}
                       </div>
                     </div>
@@ -2236,17 +2335,17 @@ export default function App() {
                 {/* Live Animated Isometric 3D Bar Chart */}
                 <div className="lg:col-span-6">
                   <div
-                    className={`p-6 sm:p-8 rounded-xl border h-80 flex flex-col justify-end relative overflow-hidden ${isDark ? 'bg-[#08090b]/80 border-[#5685ff]/20' : 'bg-[#eaeef6]/80 border-[#0b1220]/12'
-                      }`}
+                    className={`p-4 sm:p-8 rounded-xl border h-72 sm:h-80 flex flex-col justify-end relative overflow-hidden ${
+                      isDark ? 'bg-[#11100e]/80 border-[#f4570f]/20' : 'bg-[#ece8e0]/80 border-[#1a1815]/12'
+                    }`}
                   >
-                    {/* Floor grid lines */}
                     <div aria-hidden="true" className="absolute inset-x-0 bottom-14 top-8 flex flex-col justify-between pointer-events-none">
                       {[0, 1, 2, 3].map((l) => (
-                        <div key={l} className={`h-px w-full ${isDark ? 'bg-[#5685ff]/8' : 'bg-[#0b1220]/8'}`} />
+                        <div key={l} className={`h-px w-full ${isDark ? 'bg-[#f4570f]/8' : 'bg-[#1a1815]/8'}`} />
                       ))}
                     </div>
 
-                    <div className="relative flex items-end justify-around h-56 gap-6 px-2 pt-6">
+                    <div className="relative flex items-end justify-around h-52 sm:h-56 gap-2 sm:gap-6 px-1 sm:px-2 pt-6">
                       {[
                         {
                           label: 'Ad Budget',
@@ -2267,17 +2366,17 @@ export default function App() {
                           palette: barPalette.revenue,
                         },
                       ].map((bar) => (
-                        <div key={bar.label} className="flex flex-col items-center flex-1 h-full justify-end">
+                        <div key={bar.label} className="flex flex-col items-center flex-1 h-full justify-end min-w-0">
                           <Bar3D
                             pct={bar.pct}
                             front={bar.palette.front}
                             side={bar.palette.side}
                             top={bar.palette.top}
                           />
-                          <span className="font-ui text-xs font-semibold mt-3 text-center">
+                          <span className="font-ui text-[11px] sm:text-xs font-semibold mt-3 text-center truncate max-w-full">
                             {formatMoney(bar.val)}
                           </span>
-                          <span className={`font-ui text-[11px] uppercase tracking-wider mt-1 ${mutedText}`}>
+                          <span className={`font-ui text-[10px] sm:text-[11px] uppercase tracking-wider mt-1 text-center ${mutedText}`}>
                             {bar.label}
                           </span>
                         </div>
@@ -2297,64 +2396,53 @@ export default function App() {
         {/* ------------------------------------------------------------------
             5. TECH STACK DUAL MARQUEE & CLIENT TESTIMONIALS
         ------------------------------------------------------------------ */}
-        <section id="testimonials" className="py-20">
-          {/* Platform Marquee (two rows, opposite directions) */}
+        <section id="testimonials" className="py-16 sm:py-20">
           <div
-            className={`py-6 border-y overflow-hidden mb-20 space-y-4 ${isDark ? 'border-[#5685ff]/15 bg-[#0b0d12]/70' : 'border-[#0b1220]/12 bg-[#eaeef6]/70'
-              }`}
+            className={`py-5 sm:py-6 border-y overflow-hidden mb-16 sm:mb-20 ${
+              isDark ? 'border-[#f4570f]/15 bg-[#161513]/70' : 'border-[#1a1815]/12 bg-[#ece8e0]/70'
+            }`}
           >
-            <div className="animate-marquee gap-12 items-center">
+            <div className="animate-marquee gap-8 sm:gap-12 items-center">
               {[...PLATFORMS, ...PLATFORMS].map((platform, idx) => (
                 <span
                   key={idx}
-                  className={`font-display text-2xl sm:text-3xl tracking-wide flex items-center gap-12 ${mutedText}`}
+                  className={`font-display text-xl sm:text-3xl tracking-wide flex items-center gap-8 sm:gap-12 ${mutedText}`}
                 >
                   {platform}
-                  <span className="text-[#5685ff] text-sm">✦</span>
-                </span>
-              ))}
-            </div>
-            <div className="animate-marquee-reverse gap-12 items-center">
-              {[...PLATFORMS].reverse().concat([...PLATFORMS].reverse()).map((platform, idx) => (
-                <span
-                  key={idx}
-                  className={`font-display text-2xl sm:text-3xl tracking-wide flex items-center gap-12 opacity-60 ${mutedText}`}
-                >
-                  {platform}
-                  <span className="text-[#22d3ee] text-sm">◆</span>
+                  <span className="text-[#f4570f] text-sm">✦</span>
                 </span>
               ))}
             </div>
           </div>
 
-          {/* Testimonials */}
           <div className="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
             <Reveal3D>
-              <div className="text-center max-w-2xl mx-auto mb-14">
+              <div className="text-center max-w-2xl mx-auto mb-10 sm:mb-14">
                 <p className={`font-code text-[11px] uppercase tracking-[0.16em] ${accentGold} mb-2`}>
                   Client Voices
                 </p>
-                <h2 className="font-display text-4xl sm:text-5xl">
+                <h2 className="font-display text-3xl sm:text-5xl">
                   Trusted by Growth-Focused <span className="grad-text">Founders</span>
                 </h2>
               </div>
             </Reveal3D>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6">
               {TESTIMONIALS.map((item, idx) => (
                 <Reveal3D key={item.name} delay={idx * 80}>
                   <TiltCard3D
                     maxTilt={9}
-                    className={`h-full p-7 rounded-xl border backdrop-blur-md flex flex-col justify-between ${surfaceCard}`}
+                    className={`h-full p-6 sm:p-7 rounded-xl border backdrop-blur-md flex flex-col justify-between ${surfaceCard}`}
                   >
                     <div style={{ transform: 'translateZ(20px)' }}>
                       <Quote className={`w-7 h-7 mb-4 opacity-70 ${accentGold}`} />
-                      <p className="font-body text-lg leading-relaxed mb-6">“{item.quote}”</p>
+                      <p className="font-body text-base sm:text-lg leading-relaxed mb-6">“{item.quote}”</p>
                     </div>
                     <div
                       style={{ transform: 'translateZ(26px)' }}
-                      className={`pt-4 border-t flex items-center justify-between ${isDark ? 'border-[#5685ff]/15' : 'border-[#0b1220]/12'
-                        }`}
+                      className={`pt-4 border-t flex flex-wrap items-center justify-between gap-2 ${
+                        isDark ? 'border-[#f4570f]/15' : 'border-[#1a1815]/12'
+                      }`}
                     >
                       <div>
                         <div className="font-ui text-sm font-semibold">{item.name}</div>
@@ -2372,31 +2460,31 @@ export default function App() {
         </section>
 
         {/* ------------------------------------------------------------------
-            6. CONTACT / FREE GROWTH AUDIT SECTION (sends email on submit)
+            6. CONTACT / FREE GROWTH AUDIT SECTION
         ------------------------------------------------------------------ */}
-        <section id="contact" className="py-24 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto">
+        <section id="contact" className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto">
           <Reveal3D>
-            <div className={`relative p-7 sm:p-12 rounded-2xl border backdrop-blur-md ${surfaceCard}`}>
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-                <div className="lg:col-span-5 space-y-5">
+            <div className={`relative p-5 sm:p-12 rounded-2xl border backdrop-blur-md ${surfaceCard}`}>
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+                <div className="lg:col-span-5 space-y-4 sm:space-y-5">
                   <p className={`font-code text-[11px] uppercase tracking-[0.16em] ${accentGold}`}>
                     Free Growth Audit
                   </p>
-                  <h2 className="font-display text-4xl sm:text-5xl leading-tight">
+                  <h2 className="font-display text-3xl sm:text-5xl leading-tight">
                     Ready to Scale <span className="grad-text">Profitably?</span>
                   </h2>
-                  <p className={`font-body text-lg leading-relaxed ${mutedText}`}>
+                  <p className={`font-body text-base sm:text-lg leading-relaxed ${mutedText}`}>
                     Share your storefront or SaaS URL and I will send a personalized 15-minute Loom
                     audit covering your ad account, SEO gaps, and conversion quick wins within 24
                     hours.
                   </p>
                   <div className="space-y-2.5 pt-2 font-ui text-sm">
                     <div className="flex items-center gap-2.5">
-                      <ShieldCheck className={`w-4 h-4 ${accentGold}`} />
+                      <ShieldCheck className={`w-4 h-4 shrink-0 ${accentGold}`} />
                       <span>Zero-obligation 24-hour video teardown</span>
                     </div>
                     <div className="flex items-center gap-2.5">
-                      <Globe className={`w-4 h-4 ${accentGold}`} />
+                      <Globe className={`w-4 h-4 shrink-0 ${accentGold}`} />
                       <span>Working with D2C & SaaS brands globally</span>
                     </div>
                   </div>
@@ -2405,28 +2493,29 @@ export default function App() {
                 <div className="lg:col-span-7">
                   {formStatus === 'success' ? (
                     <div
-                      className={`relative p-8 rounded-xl border text-center space-y-4 ${isDark ? 'bg-[#08090b]/80 border-[#5685ff]/30' : 'bg-[#f5f7fb] border-[#2f5bea]/30'
-                        }`}
+                      className={`relative p-5 sm:p-8 rounded-xl border text-center space-y-4 ${
+                        isDark ? 'bg-[#11100e]/80 border-[#f4570f]/30' : 'bg-[#f6f4ef] border-[#a83c16]/30'
+                      }`}
                     >
                       <Confetti />
                       <CheckCircle2 className={`w-12 h-12 mx-auto ${accentGold}`} />
-                      <h3 className="font-display text-3xl">Audit Request Received</h3>
-                      <p className={`font-body text-base ${mutedText}`}>
-                        Thank you, <strong className={isDark ? 'text-[#e6e9f0]' : 'text-[#0b1220]'}>{formData.name}</strong>.
-                        Your custom growth teardown for <span className="italic">{formData.website}</span> will
+                      <h3 className="font-display text-2xl sm:text-3xl">Audit Request Received</h3>
+                      <p className={`font-body text-sm sm:text-base ${mutedText}`}>
+                        Thank you, <strong className={isDark ? 'text-[#edeae3]' : 'text-[#1a1815]'}>{formData.name}</strong>.
+                        Your custom growth teardown for <span className="italic break-all">{formData.website}</span> will
                         be sent to {formData.email} within 24 hours.
                       </p>
 
-                      {/* Submitted details summary */}
                       <div className="text-left pt-1">
                         <p className={`font-code text-[10px] uppercase tracking-[0.16em] mb-2 ${accentGold}`}>
                           Submitted Details
                         </p>
                         <dl
-                          className={`rounded-lg border divide-y font-ui text-sm ${isDark
-                            ? 'border-[#5685ff]/20 divide-white/[0.07] bg-[#0e1015]/70'
-                            : 'border-[#0b1220]/12 divide-[#0b1220]/10 bg-white'
-                            }`}
+                          className={`rounded-lg border divide-y font-ui text-sm ${
+                            isDark
+                              ? 'border-[#f4570f]/20 divide-white/[0.07] bg-[#191816]/70'
+                              : 'border-[#1a1815]/12 divide-[#1a1815]/10 bg-white'
+                          }`}
                         >
                           {[
                             ['Name', formData.name],
@@ -2439,11 +2528,11 @@ export default function App() {
                           ]
                             .filter(([, value]) => value)
                             .map(([label, value]) => (
-                              <div key={label} className="flex items-start justify-between gap-4 px-4 py-2.5">
+                              <div key={label} className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-1 sm:gap-4 px-4 py-2.5">
                                 <dt className={`shrink-0 pt-0.5 text-[11px] uppercase tracking-wider ${mutedText}`}>
                                   {label}
                                 </dt>
-                                <dd className="min-w-0 text-right break-words">{value}</dd>
+                                <dd className="min-w-0 text-left sm:text-right break-words">{value}</dd>
                               </div>
                             ))}
                         </dl>
@@ -2457,7 +2546,6 @@ export default function App() {
                     </div>
                   ) : (
                     <form onSubmit={handleFormSubmit} noValidate className="space-y-4 font-ui">
-                      {/* Honeypot (hidden from humans, bots tick it) */}
                       <input
                         ref={honeypotRef}
                         type="checkbox"
@@ -2478,7 +2566,7 @@ export default function App() {
                             value={formData.name}
                             onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                             placeholder="Aman"
-                            className={`w-full px-4 py-3 rounded-lg border text-sm focus:outline-none focus:border-[#5685ff] focus:ring-2 focus:ring-[#5685ff]/20 transition-shadow ${inputBase}`}
+                            className={`w-full px-4 py-3 rounded-lg border text-sm focus:outline-none focus:border-[#f4570f] focus:ring-2 focus:ring-[#f4570f]/20 transition-shadow ${inputBase}`}
                           />
                           {formErrors.name && (
                             <p className="text-xs text-[#ff6b6b] mt-1">{formErrors.name}</p>
@@ -2493,7 +2581,7 @@ export default function App() {
                             value={formData.email}
                             onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                             placeholder="founder@brand.com"
-                            className={`w-full px-4 py-3 rounded-lg border text-sm focus:outline-none focus:border-[#5685ff] focus:ring-2 focus:ring-[#5685ff]/20 transition-shadow ${inputBase}`}
+                            className={`w-full px-4 py-3 rounded-lg border text-sm focus:outline-none focus:border-[#f4570f] focus:ring-2 focus:ring-[#f4570f]/20 transition-shadow ${inputBase}`}
                           />
                           {formErrors.email && (
                             <p className="text-xs text-[#ff6b6b] mt-1">{formErrors.email}</p>
@@ -2510,7 +2598,7 @@ export default function App() {
                           value={formData.website}
                           onChange={(e) => setFormData({ ...formData, website: e.target.value })}
                           placeholder="https://yourbrand.com"
-                          className={`w-full px-4 py-3 rounded-lg border text-sm focus:outline-none focus:border-[#5685ff] focus:ring-2 focus:ring-[#5685ff]/20 transition-shadow ${inputBase}`}
+                          className={`w-full px-4 py-3 rounded-lg border text-sm focus:outline-none focus:border-[#f4570f] focus:ring-2 focus:ring-[#f4570f]/20 transition-shadow ${inputBase}`}
                         />
                         {formErrors.website && (
                           <p className="text-xs text-[#ff6b6b] mt-1">{formErrors.website}</p>
@@ -2525,10 +2613,11 @@ export default function App() {
                           <select
                             value={formData.budget}
                             onChange={(e) => setFormData({ ...formData, budget: e.target.value })}
-                            className={`w-full px-4 py-3 rounded-lg border text-sm focus:outline-none focus:border-[#5685ff] focus:ring-2 focus:ring-[#5685ff]/20 transition-shadow ${isDark
-                              ? 'bg-[#08090b] border-[#5685ff]/20 text-[#e6e9f0]'
-                              : 'bg-[#f5f7fb] border-[#0b1220]/20 text-[#0b1220]'
-                              }`}
+                            className={`w-full px-4 py-3 rounded-lg border text-sm focus:outline-none focus:border-[#f4570f] focus:ring-2 focus:ring-[#f4570f]/20 transition-shadow ${
+                              isDark
+                                ? 'bg-[#11100e] border-[#f4570f]/20 text-[#edeae3]'
+                                : 'bg-[#f6f4ef] border-[#1a1815]/20 text-[#1a1815]'
+                            }`}
                           >
                             <option>Under ₹2L / month</option>
                             <option>₹2L – ₹10L / month</option>
@@ -2543,10 +2632,11 @@ export default function App() {
                           <select
                             value={formData.goal}
                             onChange={(e) => setFormData({ ...formData, goal: e.target.value })}
-                            className={`w-full px-4 py-3 rounded-lg border text-sm focus:outline-none focus:border-[#5685ff] focus:ring-2 focus:ring-[#5685ff]/20 transition-shadow ${isDark
-                              ? 'bg-[#08090b] border-[#5685ff]/20 text-[#e6e9f0]'
-                              : 'bg-[#f5f7fb] border-[#0b1220]/20 text-[#0b1220]'
-                              }`}
+                            className={`w-full px-4 py-3 rounded-lg border text-sm focus:outline-none focus:border-[#f4570f] focus:ring-2 focus:ring-[#f4570f]/20 transition-shadow ${
+                              isDark
+                                ? 'bg-[#11100e] border-[#f4570f]/20 text-[#edeae3]'
+                                : 'bg-[#f6f4ef] border-[#1a1815]/20 text-[#1a1815]'
+                            }`}
                           >
                             <option>Scale Paid Ads & ROAS</option>
                             <option>Grow Organic SEO Traffic</option>
@@ -2565,17 +2655,18 @@ export default function App() {
                           value={formData.message}
                           onChange={(e) => setFormData({ ...formData, message: e.target.value })}
                           placeholder="Current challenges, channels you're running, targets…"
-                          className={`w-full px-4 py-3 rounded-lg border text-sm resize-none focus:outline-none focus:border-[#5685ff] focus:ring-2 focus:ring-[#5685ff]/20 transition-shadow ${inputBase}`}
+                          className={`w-full px-4 py-3 rounded-lg border text-sm resize-none focus:outline-none focus:border-[#f4570f] focus:ring-2 focus:ring-[#f4570f]/20 transition-shadow ${inputBase}`}
                         />
                       </div>
 
                       {formServerError && (
                         <div
                           role="alert"
-                          className={`flex items-start gap-2.5 p-3.5 rounded-lg border text-sm ${isDark
-                            ? 'bg-[#ff6b6b]/10 border-[#ff6b6b]/40 text-[#ffb3b3]'
-                            : 'bg-[#d92d20]/8 border-[#d92d20]/35 text-[#b42318]'
-                            }`}
+                          className={`flex items-start gap-2.5 p-3.5 rounded-lg border text-sm ${
+                            isDark
+                              ? 'bg-[#ff6b6b]/10 border-[#ff6b6b]/40 text-[#ffb3b3]'
+                              : 'bg-[#d92d20]/8 border-[#d92d20]/35 text-[#b42318]'
+                          }`}
                         >
                           <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
                           <span>{formServerError}</span>
@@ -2585,7 +2676,7 @@ export default function App() {
                       <button
                         type="submit"
                         disabled={formStatus === 'sending'}
-                        className="w-full py-3.5 rounded-lg bg-[#5685ff] text-white font-semibold text-sm tracking-wide shadow-lg hover:brightness-110 transition-all flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
+                        className="w-full py-3.5 rounded-lg bg-[#f4570f] text-white font-semibold text-sm tracking-wide shadow-lg hover:brightness-110 transition-all flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
                       >
                         {formStatus === 'sending' ? (
                           <>
@@ -2612,22 +2703,41 @@ export default function App() {
       {/* ====================================================================
           FOOTER
       ==================================================================== */}
-      <footer
-        className={`relative z-10 border-t py-10 px-4 sm:px-6 lg:px-8 font-ui text-xs ${isDark ? 'border-[#5685ff]/15 text-[#8a93a6]' : 'border-[#0b1220]/12 text-[#556070]'
-          }`}
-      >
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <span className="font-display text-lg text-[#5685ff]">Aman Digital</span>
-            <span>· © {new Date().getFullYear()} All rights reserved.</span>
+      <footer className="relative z-10 overflow-hidden border-t border-white/10 text-[#edeae3] font-ui" style={{ background: 'radial-gradient(70% 80% at 22% 45%, rgba(244,87,15,0.16), transparent 70%), #130501' }}>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 grid grid-cols-1 lg:grid-cols-[auto_1fr_1.2fr] items-center gap-10">
+          <nav aria-label="Footer" className="order-3 lg:order-1 flex lg:flex-col justify-center gap-3">
+            {[
+              [Compass, 'Home', '#home'],
+              [Layers, 'Services', '#services'],
+              [BarChart3, 'Work', '#work'],
+              [Mail, 'Contact', '#contact'],
+            ].map(([Icon, label, href]) => (
+              <a key={label} href={href} aria-label={label} title={label} className="w-14 h-14 rounded-2xl border border-white/10 flex items-center justify-center hover:bg-white/10 hover:border-[#f4570f]/60 transition-colors">
+                <Icon className="w-5 h-5" />
+              </a>
+            ))}
+          </nav>
+          <div className="order-2">
+            <GlassOrb />
           </div>
-          <div className="flex items-center gap-6">
-            <a href="#services" className="hover:text-[#5685ff] transition-colors">Services</a>
-            <a href="#process" className="hover:text-[#5685ff] transition-colors">Process</a>
-            <a href="#work" className="hover:text-[#5685ff] transition-colors">Work</a>
-            <a href="#roas-lab" className="hover:text-[#5685ff] transition-colors">ROAS Lab</a>
-            <a href="#contact" className="hover:text-[#5685ff] transition-colors">Contact</a>
+          <div className="order-1 lg:order-3 text-center">
+            <h2 className="font-display text-6xl sm:text-8xl leading-[0.95]">
+              <span className="footer-grad">Make every</span>
+              <br />
+              <span className="footer-grad">click</span>
+              <br />
+              <span className="footer-grad font-serif-i">count.</span>
+            </h2>
+            <a href="#contact" className="mt-10 inline-flex items-center gap-4 text-xs sm:text-sm font-semibold uppercase tracking-[0.12em]">
+              Get a reply within 24h
+              <span className="w-14 h-14 rounded-full bg-white text-[#130501] flex items-center justify-center">
+                <Mail className="w-5 h-5" />
+              </span>
+            </a>
           </div>
+        </div>
+        <div className="border-t border-white/10 py-5 px-4 text-center text-xs text-[#a19c92]">
+          Aman Digital · © {new Date().getFullYear()} All rights reserved.
         </div>
       </footer>
 
@@ -2635,8 +2745,9 @@ export default function App() {
       <a
         href="#home"
         aria-label="Back to top"
-        className={`fixed bottom-6 right-6 z-50 w-11 h-11 rounded-full bg-[#5685ff] text-white flex items-center justify-center shadow-[0_10px_30px_rgba(86,133,255,0.35)] hover:scale-110 transition-all duration-300 ${showTop ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4 pointer-events-none'
-          }`}
+        className={`fixed bottom-5 right-5 z-50 w-11 h-11 rounded-full bg-[#f4570f] text-white flex items-center justify-center shadow-[0_10px_30px_rgba(244,87,15,0.35)] hover:scale-110 transition-all duration-300 ${
+          showTop ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4 pointer-events-none'
+        }`}
       >
         <ArrowUp className="w-5 h-5" />
       </a>
@@ -2647,76 +2758,80 @@ export default function App() {
       {selectedStudy && (
         <div
           onClick={() => setSelectedStudy(null)}
-          className="fixed inset-0 z-[80] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-[80] bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className={`animate-modal-in w-full max-w-2xl rounded-2xl border p-7 sm:p-9 max-h-[90vh] overflow-y-auto ${isDark
-              ? 'bg-[#0e1015] border-[#5685ff]/30 text-[#e6e9f0]'
-              : 'bg-[#ffffff] border-[#0b1220]/20 text-[#0b1220]'
-              }`}
+            className={`animate-modal-in w-full max-w-2xl rounded-2xl border p-5 sm:p-9 max-h-[90vh] overflow-y-auto ${
+              isDark
+                ? 'bg-[#191816] border-[#f4570f]/30 text-[#edeae3]'
+                : 'bg-[#ffffff] border-[#1a1815]/20 text-[#1a1815]'
+            }`}
           >
             <div className="flex items-start justify-between gap-4 mb-5">
               <div>
                 <p className={`font-code text-[11px] uppercase tracking-wider ${accentTerra}`}>
                   {selectedStudy.category} · {selectedStudy.client}
                 </p>
-                <h3 className="font-display text-3xl sm:text-4xl mt-1">
+                <h3 className="font-display text-2xl sm:text-4xl mt-1">
                   {selectedStudy.headline}
                 </h3>
               </div>
               <button
                 onClick={() => setSelectedStudy(null)}
                 aria-label="Close modal"
-                className="p-2 rounded-full hover:bg-[#5685ff]/15 hover:rotate-90 transition-all"
+                className="p-2 rounded-full hover:bg-[#f4570f]/15 hover:rotate-90 transition-all shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 mb-6">
+            <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-center gap-3 mb-6">
               <div
-                className={`p-4 rounded-lg border ${isDark ? 'bg-[#08090b] border-[#5685ff]/15' : 'bg-[#f5f7fb] border-[#0b1220]/12'
-                  }`}
+                className={`p-4 rounded-lg border ${
+                  isDark ? 'bg-[#11100e] border-[#f4570f]/15' : 'bg-[#f6f4ef] border-[#1a1815]/12'
+                }`}
               >
                 <div className={`font-ui text-[11px] uppercase ${mutedText}`}>Before</div>
-                <div className="font-display text-2xl mt-1">{selectedStudy.before}</div>
+                <div className="font-display text-xl sm:text-2xl mt-1">{selectedStudy.before}</div>
               </div>
-              <ArrowRight className={`w-5 h-5 ${accentGold}`} />
+              <ArrowRight className={`w-5 h-5 mx-auto rotate-90 sm:rotate-0 ${accentGold}`} />
               <div
-                className={`p-4 rounded-lg border ${isDark ? 'bg-[#5685ff]/10 border-[#5685ff]/35' : 'bg-[#5685ff]/15 border-[#2f5bea]/35'
-                  }`}
+                className={`p-4 rounded-lg border ${
+                  isDark ? 'bg-[#f4570f]/10 border-[#f4570f]/35' : 'bg-[#f4570f]/15 border-[#a83c16]/35'
+                }`}
               >
                 <div className={`font-ui text-[11px] uppercase ${accentGold}`}>After</div>
-                <div className={`font-display text-2xl mt-1 ${accentGold}`}>
+                <div className={`font-display text-xl sm:text-2xl mt-1 ${accentGold}`}>
                   {selectedStudy.after}
                 </div>
               </div>
             </div>
 
-            <div className="space-y-4 font-body text-base leading-relaxed">
+            <div className="space-y-4 font-body text-sm sm:text-base leading-relaxed">
               <div>
-                <h4 className="font-code text-[11px] uppercase tracking-wider mb-1 text-[#5685ff]">
+                <h4 className="font-code text-[11px] uppercase tracking-wider mb-1 text-[#f4570f]">
                   The Challenge
                 </h4>
                 <p className={mutedText}>{selectedStudy.challenge}</p>
               </div>
               <div>
-                <h4 className="font-code text-[11px] uppercase tracking-wider mb-1 text-[#5685ff]">
+                <h4 className="font-code text-[11px] uppercase tracking-wider mb-1 text-[#f4570f]">
                   Execution & Strategy
                 </h4>
                 <p className={mutedText}>{selectedStudy.strategy}</p>
               </div>
               <div>
-                <h4 className="font-code text-[11px] uppercase tracking-wider mb-2 text-[#5685ff]">
+                <h4 className="font-code text-[11px] uppercase tracking-wider mb-2 text-[#f4570f]">
                   Tech Stack Used
                 </h4>
                 <div className="flex flex-wrap gap-2 font-ui text-xs">
                   {selectedStudy.stack.map((tool) => (
                     <span
                       key={tool}
-                      className={`px-3 py-1 rounded-full border ${isDark ? 'border-[#5685ff]/25 bg-[#08090b]' : 'border-[#0b1220]/15 bg-[#f5f7fb]'
-                        }`}
+                      className={`px-3 py-1 rounded-full border ${
+                        isDark ? 'border-[#f4570f]/25 bg-[#11100e]' : 'border-[#1a1815]/15 bg-[#f6f4ef]'
+                      }`}
                     >
                       {tool}
                     </span>
@@ -2725,11 +2840,11 @@ export default function App() {
               </div>
             </div>
 
-            <div className="mt-7 pt-5 border-t border-[#5685ff]/15 flex justify-end">
+            <div className="mt-7 pt-5 border-t border-[#f4570f]/15 flex justify-end">
               <a
                 href="#contact"
                 onClick={() => setSelectedStudy(null)}
-                className="px-5 py-2.5 rounded-lg bg-[#5685ff] text-white font-ui text-xs font-semibold uppercase tracking-wider inline-flex items-center gap-1.5"
+                className="w-full sm:w-auto justify-center px-5 py-2.5 rounded-lg bg-[#f4570f] text-white font-ui text-xs font-semibold uppercase tracking-wider inline-flex items-center gap-1.5"
               >
                 Get Similar Results
                 <ArrowUpRight className="w-4 h-4" />
@@ -2741,6 +2856,3 @@ export default function App() {
     </div>
   );
 }
-
-
-
