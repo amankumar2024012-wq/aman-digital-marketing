@@ -755,6 +755,77 @@ function CursorGlow({ isDark }) {
 }
 
 // ============================================================================
+// CUSTOM CURSOR (sirf mouse wale device par)
+// ============================================================================
+function CustomCursor() {
+  const dotRef = useRef(null);
+  const ringRef = useRef(null);
+
+  useEffect(() => {
+    if (!window.matchMedia('(pointer: fine)').matches) return;
+    const dot = dotRef.current;
+    const ring = ringRef.current;
+    const root = document.documentElement;
+    const ease = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0.18;
+    let x = -100;
+    let y = -100;
+    let rx = x;
+    let ry = y;
+    let size = 1;
+    let target = 1;
+    let raf = 0;
+
+    const onMove = (e) => {
+      if (x === -100) {
+        rx = e.clientX;
+        ry = e.clientY;
+      }
+      x = e.clientX;
+      y = e.clientY;
+      const el = e.target;
+      const typing = el.closest?.('input:not([type="range"]), textarea');
+      target = el.closest?.('a, button, select, input[type="range"], .cursor-pointer') ? 1.8 : 1;
+      root.classList.add('has-cursor');
+      dot.style.opacity = ring.style.opacity = typing ? 0 : 1;
+    };
+    const hide = () => {
+      dot.style.opacity = ring.style.opacity = 0;
+    };
+    const onDown = () => (target = 0.7);
+    const onUp = () => (target = 1);
+    const loop = () => {
+      rx += (x - rx) * ease;
+      ry += (y - ry) * ease;
+      size += (target - size) * 0.2;
+      dot.style.transform = `translate3d(${x - 4}px, ${y - 4}px, 0)`;
+      ring.style.transform = `translate3d(${rx - 18}px, ${ry - 18}px, 0) scale(${size})`;
+      raf = requestAnimationFrame(loop);
+    };
+
+    window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('pointerdown', onDown);
+    window.addEventListener('pointerup', onUp);
+    root.addEventListener('mouseleave', hide);
+    loop();
+    return () => {
+      cancelAnimationFrame(raf);
+      root.classList.remove('has-cursor');
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('pointerup', onUp);
+      root.removeEventListener('mouseleave', hide);
+    };
+  }, []);
+
+  return (
+    <div aria-hidden="true" className="pointer-events-none">
+      <div ref={ringRef} className="pointer-events-none fixed top-0 left-0 z-[100] w-9 h-9 rounded-full border border-[#ff7a2b] bg-[#f4570f]/10 opacity-0" />
+      <div ref={dotRef} className="pointer-events-none fixed top-0 left-0 z-[100] w-2 h-2 rounded-full bg-[#ff7a2b] opacity-0" />
+    </div>
+  );
+}
+
+// ============================================================================
 // ANIMATED COUNTER
 // ============================================================================
 function AnimatedCounter({ end, prefix = '', suffix = '', decimals = 0, duration = 1600 }) {
@@ -1648,6 +1719,8 @@ export default function App() {
           100% { translate: -340px 238px; }
         }
         @media (prefers-reduced-motion: reduce) { .meteor { animation: none !important; } }
+        html.has-cursor, html.has-cursor * { cursor: none !important; }
+        html.has-cursor input:not([type="range"]), html.has-cursor textarea { cursor: text !important; }
         .grad-text {
           color: #ff7a2b;
         }
@@ -1745,6 +1818,7 @@ export default function App() {
 
       <ScrollProgress />
       <PondRipple />
+      <CustomCursor />
       <PremiumBackdrop isDark={isDark} />
       
       
